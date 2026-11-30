@@ -143,6 +143,18 @@ def load_library(path: str | os.PathLike[str] | None = None) -> ctypes.CDLL:
     library.ruscadb_execute_len.restype = c_size_t
     library.ruscadb_execute.argtypes = [c_void_p, c_char_p, c_char_p, c_size_t]
     library.ruscadb_execute.restype = c_int
+    library.ruscadb_prepare.argtypes = [c_void_p, c_char_p, POINTER(c_uint64)]
+    library.ruscadb_prepare.restype = c_int
+    library.ruscadb_execute_prepared.argtypes = [
+        c_void_p,
+        c_uint64,
+        c_char_p,
+        c_char_p,
+        c_size_t,
+    ]
+    library.ruscadb_execute_prepared.restype = c_int
+    library.ruscadb_prepare_free.argtypes = [c_void_p, c_uint64]
+    library.ruscadb_prepare_free.restype = c_int
     library.ruscadb_create_table.argtypes = [c_void_p, c_char_p, c_char_p]
     library.ruscadb_create_table.restype = c_int
     library.ruscadb_insert_record.argtypes = [c_void_p, c_char_p, c_char_p]
@@ -307,6 +319,120 @@ def execute(handle: c_void_p, sql: str) -> str:
     return buffer.value.decode("utf-8", errors="replace")
 
 
+def prepare(handle: c_void_p, sql: str) -> int:
+    """Prepara ``sql`` y devuelve un id opaco reutilizable.
+
+    Args:
+        handle: Handle devuelto por :func:`open`.
+        sql: Consulta con marcadores ``?`` o ``$1..$n``.
+
+    Returns:
+        Id del statement en el cache del handle.
+
+    Raises:
+        RuscadbError: si el ABI rechaza la consulta.
+    """
+    stmt = c_uint64()
+    _check(_lib().ruscadb_prepare(handle, sql.encode("utf-8"), ctypes.byref(stmt)))
+    return int(stmt.value)
+
+
+def execute_prepared(
+    handle: c_void_p, stmt: int, params: list | None = None
+) -> str:
+    """Ejecuta un statement preparado con parámetros tipados.
+
+    Args:
+        handle: Handle devuelto por :func:`open`.
+        stmt: Id devuelto por :func:`prepare`.
+        params: Lista de valores; cada uno puede ser un escalar JSON o
+            ``{"type": "int|float|text|bool|null", "value": ...}``.
+
+    Returns:
+        JSON de filas, igual que :func:`execute`.
+
+    Raises:
+        RuscadbError: si la aridad/tipo no cuadra o la ejecución falla.
+    """
+    payload = json.dumps(params or [], separators=(",", ":")).encode("utf-8")
+    size = 1 << 16
+    while True:
+        buffer = ctypes.create_string_buffer(size)
+        code = _lib().ruscadb_execute_prepared(
+            handle, c_uint64(stmt), payload, buffer, c_size_t(size)
+        )
+        if code == RC_OK:
+            return buffer.value.decode("utf-8", errors="replace")
+        if code == RC_BUFFER_TOO_SMALL:
+            size *= 2
+            continue
+        _check(code)
+
+
+def prepare_free(handle: c_void_p, stmt: int) -> None:
+    """Libera un statement preparado del cache del handle."""
+    _check(_lib().ruscadb_prepare_free(handle, c_uint64(stmt)))
+
+
+class PreparedStatement:
+    """Statement preparado con ejecución tipada (SPEC-0211)."""
+
+    def __init__(self, handle: c_void_p, sql: str) -> None:
+        """Prepara ``sql`` en ``handle``."""
+        self._handle = handle
+        self._stmt = prepare(handle, sql)
+
+    def execute(self, *params: object) -> str:
+        """Ejecuta el statement con ``params`` en orden."""
+        return execute_prepared(self._handle, self._stmt, list(params))
+
+    def close(self) -> None:
+        """Libera el statement (idempotente a nivel de usuario)."""
+        if self._stmt:
+            prepare_free(self._handle, self._stmt)
+            self._stmt = 0
+
+    def __enter__(self) -> "PreparedStatement":
+        """Entra en el contexto del statement."""
+        return self
+
+    def __exit__(self, *_: object) -> None:
+        """Libera el statement al salir del contexto."""
+        self.close()
+
+
+class Connection:
+    """Handle con métodos orientados a objeto sobre el C-ABI."""
+
+    def __init__(self, path: str | os.PathLike[str], pool_capacity: int = 8) -> None:
+        """Abre la base y guarda el handle."""
+        self.handle = open(path, pool_capacity)
+
+    def execute(self, sql: str) -> str:
+        """Ejecuta RQL y devuelve el JSON de filas."""
+        return execute(self.handle, sql)
+
+    def prepare(self, sql: str) -> PreparedStatement:
+        """Prepara ``sql`` y devuelve un :class:`PreparedStatement`."""
+        return PreparedStatement(self.handle, sql)
+
+    def commit(self) -> None:
+        """Confirma los cambios pendientes."""
+        commit(self.handle)
+
+    def close(self) -> None:
+        """Cierra la base."""
+        close(self.handle)
+
+    def __enter__(self) -> "Connection":
+        """Entra en el contexto de la conexión."""
+        return self
+
+    def __exit__(self, *_: object) -> None:
+        """Cierra la conexión al salir del contexto."""
+        self.close()
+
+
 def create_table(handle: c_void_p, name: str, columns: list[dict[str, str]]) -> None:
     """Crea una tabla con columnas ``{"name","type"}``."""
     payload = json.dumps(columns, separators=(",", ":")).encode("utf-8")
@@ -355,6 +481,11 @@ __all__ = [
     "commit",
     "close",
     "execute",
+    "prepare",
+    "execute_prepared",
+    "prepare_free",
+    "PreparedStatement",
+    "Connection",
     "create_table",
     "insert_record",
 ]

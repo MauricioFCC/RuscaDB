@@ -16,9 +16,11 @@ ruscadb-graph = 0
 ruscadb-multimodal = 0
 ruscadb-ai = 0
 ruscadb-wal = 0
-# +7 (ciclo 5): dos funciones ABI de busqueda vectorial (`search_quantized` y
-# `search_filtered`): atributo no_mangle + CStr/from_raw_parts con `// SAFETY:`.
-ruscadb-ffi = 93
+# +12 (ciclo 37): SPEC-0211/0212 añade 6 símbolos `#[unsafe(no_mangle)]`
+# (begin, insert_batch, prepare, execute_prepared, prepare_free, capabilities)
+# y bloques `unsafe` con `// SAFETY:` (out_stmt, capabilities y punteros de la
+# frontera). El resto del presupuesto es histórico.
+ruscadb-ffi = 105
 ruscadb-py = 0
 ruscadb-node = 0
 ruscadb = 0

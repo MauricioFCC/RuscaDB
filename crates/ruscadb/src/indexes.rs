@@ -42,6 +42,8 @@ pub(crate) struct TableIndexes {
     fts: BTreeMap<String, InvertedIndex>,
     /// `RecordId` borrados lógicamente (tombstone): quedan fuera de los índices.
     deleted: BTreeSet<RecordId>,
+    /// Veces que se compiló el CSR de esta tabla (SPEC-0212: 1 por lote).
+    builds: u64,
 }
 
 /// Índice vectorial + mapeo de ids de nodo HNSW a `RecordId`.
@@ -551,8 +553,20 @@ impl TableIndexes {
     }
 
     /// Compila el CSR acumulado (idempotente; llamar tras indexar).
+    ///
+    /// Incrementa el contador de builds de la tabla, usado por SPEC-0212 para
+    /// verificar que un lote dispara **un solo** build (no uno por fila).
     pub(crate) fn finalize(&mut self) {
         self.graph.graph.build();
+        self.builds = self.builds.saturating_add(1);
+    }
+
+    /// Número de builds del CSR realizados para esta tabla.
+    ///
+    /// Returns:
+    ///     Contador monótono de compilaciones del grafo.
+    pub(crate) fn build_count(&self) -> u64 {
+        self.builds
     }
 
     /// Retira un registro de los índices derivados (borrado lógico).
@@ -852,6 +866,21 @@ impl Database {
         }
         self.indexes = indexes;
         Ok(())
+    }
+
+    /// Número de builds del CSR derivado realizados para `table`.
+    ///
+    /// Sirve para verificar que una escritura por lotes compila el grafo una
+    /// sola vez (SPEC-0212, AC-0212-04), no una vez por fila.
+    ///
+    /// Args:
+    ///     table: Nombre de la tabla.
+    ///
+    /// Returns:
+    ///     Contador monótono de builds; `0` si la tabla no tiene índices en
+    ///     memoria.
+    pub fn index_build_count(&self, table: &str) -> u64 {
+        self.indexes.get(table).map_or(0, TableIndexes::build_count)
     }
 
     /// Reconstruye los índices derivados desde las filas vivas del heap (SPEC-0101).

@@ -19,7 +19,7 @@
 
 use core::ffi::{c_char, c_int};
 use std::cell::RefCell;
-use std::collections::{BTreeSet, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet, VecDeque};
 use std::ffi::{CStr, CString};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::PathBuf;
@@ -53,9 +53,55 @@ pub static RUSCADB_ABI_VERSION: u32 = 1;
 /// Marca de handle vivo (`"RUSCADB1"` en ASCII). Detecta punteros corruptos.
 const HANDLE_MAGIC: u64 = 0x5255_5343_4144_4231;
 
-/// Handle opaco del C-ABI: envuelve el motor con exclusión mutua.
+/// Máximo de sentencias preparadas por handle (LRU, SPEC-0211).
+const MAX_PREPARED: usize = 128;
+
+/// Cache de sentencias preparadas por handle.
 ///
-/// El llamador solo maneja `*mut RuscadbHandle`; nunca inspecciona su contenido.
+/// Los ids son monótonos y nunca se reutilizan; liberar un id lo elimina del
+/// mapa, de modo que un `stmt` viejo no puede acceder a otra sentencia
+/// (anti use-after-free por construcción).
+#[derive(Default)]
+struct PreparedCache {
+    next_id: u64,
+    entries: HashMap<u64, ruscadb::PreparedHandle>,
+    order: VecDeque<u64>,
+}
+
+impl PreparedCache {
+    /// Inserta una sentencia y devuelve su id; evicta la más antigua si excede
+    /// `MAX_PREPARED`.
+    fn insert(&mut self, statement: ruscadb::PreparedHandle) -> u64 {
+        let id = if self.next_id == 0 { 1 } else { self.next_id };
+        self.next_id = id.saturating_add(1);
+        while self.entries.len() >= MAX_PREPARED {
+            let Some(oldest) = self.order.pop_front() else {
+                break;
+            };
+            self.entries.remove(&oldest);
+        }
+        self.entries.insert(id, statement);
+        self.order.push_back(id);
+        id
+    }
+
+    /// Devuelve una copia de la sentencia y la marca como reciente.
+    fn get(&mut self, id: u64) -> Option<ruscadb::PreparedHandle> {
+        let statement = self.entries.get(&id)?.clone();
+        self.order.retain(|candidate| *candidate != id);
+        self.order.push_back(id);
+        Some(statement)
+    }
+
+    /// Elimina una sentencia; `false` si el id no existía.
+    fn remove(&mut self, id: u64) -> bool {
+        let removed = self.entries.remove(&id).is_some();
+        self.order.retain(|candidate| *candidate != id);
+        removed
+    }
+}
+
+/// Handle opaco del C-ABI: envuelve el motor con exclusión mutua.
 pub struct RuscadbHandle {
     /// Marca que acredita que el puntero apunta a un handle construido por
     /// [`ruscadb_open`] (defensa ante punteros corruptos).
@@ -64,6 +110,8 @@ pub struct RuscadbHandle {
     data_path: PathBuf,
     /// Motor RuscaDB protegido para acceso concurrente desde hilos C.
     database: Mutex<Database>,
+    /// Sentencias preparadas de este handle (SPEC-0211).
+    prepared: Mutex<PreparedCache>,
 }
 
 /// Registro global de handles vivos (direcciones base).
@@ -217,6 +265,7 @@ pub extern "C" fn ruscadb_open(
                     magic: HANDLE_MAGIC,
                     data_path: PathBuf::from(path_text.to_string_lossy().into_owned()),
                     database: Mutex::new(database),
+                    prepared: Mutex::new(PreparedCache::default()),
                 });
                 let raw = Box::into_raw(handle);
                 register(raw as usize);
@@ -319,6 +368,33 @@ pub extern "C" fn ruscadb_write_page(
                     RC_DOMAIN_ERROR
                 }
             }
+        }))
+    })
+}
+
+/// Inicia una transacción MVCC explícita en el handle.
+///
+/// Agrupa N escrituras (`ruscadb_insert_record` o `ruscadb_insert_batch`) en
+/// una sola transacción: el WAL y los índices se confirman en
+/// [`ruscadb_commit`], no por sentencia (SPEC-0212). Si ya hay una transacción
+/// activa devuelve [`RC_DOMAIN_ERROR`] sin abrir otra.
+///
+/// Args:
+///     handle: Handle vivo devuelto por [`ruscadb_open`].
+///
+/// Returns:
+///     [`RC_OK`] si la transacción quedó abierta, o un código de error.
+#[unsafe(no_mangle)]
+pub extern "C" fn ruscadb_begin(handle: *mut RuscadbHandle) -> c_int {
+    guard_ffi(|| {
+        resolve(with_handle(handle, |reference| {
+            let mut guard = lock_handle(reference);
+            if guard.active_tx().is_some() {
+                set_last_error("ruscadb_begin: ya hay una transaccion activa");
+                return RC_DOMAIN_ERROR;
+            }
+            guard.begin();
+            RC_OK
         }))
     })
 }
@@ -593,6 +669,210 @@ pub extern "C" fn ruscadb_execute(
     })
 }
 
+/// Prepara una consulta RQL y devuelve un id opaco reutilizable.
+///
+/// El id vive en el cache del handle (LRU 128) y nunca se reutiliza: tras
+/// `ruscadb_prepare_free` cualquier ejecución con ese id falla sin tocar
+/// memoria liberada (SPEC-0211). Los parámetros se envían después como valores
+/// tipados, nunca interpolados en SQL.
+///
+/// Args:
+///     handle: Handle vivo devuelto por [`ruscadb_open`].
+///     sql: Consulta con marcadores `?` o `$1..$n`.
+///     out_stmt: Celda que recibe el id (u64).
+///
+/// Returns:
+///     [`RC_OK`] si se preparó, o un código de error.
+#[unsafe(no_mangle)]
+pub extern "C" fn ruscadb_prepare(
+    handle: *mut RuscadbHandle,
+    sql: *const c_char,
+    out_stmt: *mut u64,
+) -> c_int {
+    guard_ffi(|| {
+        if sql.is_null() || out_stmt.is_null() {
+            set_last_error("ruscadb_prepare: puntero nulo (sql/out_stmt)");
+            return RC_NULL_POINTER;
+        }
+        let query = unsafe { CStr::from_ptr(sql) }
+            .to_string_lossy()
+            .into_owned();
+        resolve(with_handle(handle, |reference| {
+            let db = lock_handle(reference);
+            let statement = match db.prepare(&query) {
+                Ok(statement) => statement,
+                Err(error) => {
+                    set_last_error(&format!("ruscadb_prepare: {error}"));
+                    return RC_DOMAIN_ERROR;
+                }
+            };
+            drop(db);
+            let mut cache = match reference.prepared.lock() {
+                Ok(cache) => cache,
+                Err(poisoned) => poisoned.into_inner(),
+            };
+            let id = cache.insert(statement);
+            // SAFETY: `out_stmt` es no nulo (validado arriba) y apunta a una
+            // celda `u64` propiedad del llamador.
+            unsafe { core::ptr::write(out_stmt, id) };
+            RC_OK
+        }))
+    })
+}
+
+/// Ejecuta una sentencia preparada con parámetros tipados.
+///
+/// `params_json` es un array de valores en el orden de los marcadores:
+/// `[{"type":"int","value":42},{"type":"text","value":"x"}]`. También acepta
+/// escalares JSON desnudos. Un `NULL` de `params_json` equivale a `[]`.
+///
+/// Args:
+///     handle: Handle vivo devuelto por [`ruscadb_open`].
+///     stmt: Id devuelto por [`ruscadb_prepare`].
+///     params_json: Array JSON de parámetros (o nulo).
+///     out_buf: Buffer destino del JSON de filas.
+///     buf_len: Capacidad de `out_buf` en bytes.
+///
+/// Returns:
+///     [`RC_OK`] si ejecutó y copió el JSON, o un código de error.
+#[unsafe(no_mangle)]
+pub extern "C" fn ruscadb_execute_prepared(
+    handle: *mut RuscadbHandle,
+    stmt: u64,
+    params_json: *const c_char,
+    out_buf: *mut c_char,
+    buf_len: usize,
+) -> c_int {
+    guard_ffi(|| {
+        if out_buf.is_null() {
+            set_last_error("ruscadb_execute_prepared: out_buf nulo");
+            return RC_NULL_POINTER;
+        }
+        let params_text = if params_json.is_null() {
+            "[]".to_string()
+        } else {
+            unsafe { CStr::from_ptr(params_json) }
+                .to_string_lossy()
+                .into_owned()
+        };
+        let parsed: serde_json::Value = match serde_json::from_str(&params_text) {
+            Ok(value) => value,
+            Err(error) => {
+                set_last_error(&format!(
+                    "ruscadb_execute_prepared: params json invalido: {error}"
+                ));
+                return RC_DOMAIN_ERROR;
+            }
+        };
+        let items = match parsed.as_array() {
+            Some(items) => items,
+            None => {
+                set_last_error("ruscadb_execute_prepared: params_json debe ser un array");
+                return RC_DOMAIN_ERROR;
+            }
+        };
+        let mut params = Vec::with_capacity(items.len());
+        for (index, item) in items.iter().enumerate() {
+            match parse_param_json(item) {
+                Ok(param) => params.push(param),
+                Err(reason) => {
+                    set_last_error(&format!(
+                        "ruscadb_execute_prepared: parametro {index}: {reason}"
+                    ));
+                    return RC_DOMAIN_ERROR;
+                }
+            }
+        }
+        resolve(with_handle(handle, |reference| {
+            let statement = {
+                let mut cache = match reference.prepared.lock() {
+                    Ok(cache) => cache,
+                    Err(poisoned) => poisoned.into_inner(),
+                };
+                match cache.get(stmt) {
+                    Some(statement) => statement,
+                    None => {
+                        set_last_error("ruscadb_execute_prepared: stmt desconocido o liberado");
+                        return RC_DOMAIN_ERROR;
+                    }
+                }
+            };
+            let mut db = lock_handle(reference);
+            match db.execute_prepared(&statement, &params) {
+                Ok(rows) => match serde_json::to_string(&rows) {
+                    Ok(json) => write_string_out(&json, out_buf, buf_len),
+                    Err(error) => {
+                        set_last_error(&format!(
+                            "ruscadb_execute_prepared: no se serializan filas: {error}"
+                        ));
+                        RC_DOMAIN_ERROR
+                    }
+                },
+                Err(error) => {
+                    set_last_error(&format!("ruscadb_execute_prepared: {error}"));
+                    RC_DOMAIN_ERROR
+                }
+            }
+        }))
+    })
+}
+
+/// Libera una sentencia preparada del cache del handle.
+///
+/// Es seguro llamarlo dos veces: el segundo intento devuelve
+/// [`RC_DOMAIN_ERROR`] sin corromper el cache, y ejecutar el id liberado falla.
+///
+/// Args:
+///     handle: Handle vivo devuelto por [`ruscadb_open`].
+///     stmt: Id devuelto por [`ruscadb_prepare`].
+///
+/// Returns:
+///     [`RC_OK`] si se liberó, o un código de error.
+#[unsafe(no_mangle)]
+pub extern "C" fn ruscadb_prepare_free(handle: *mut RuscadbHandle, stmt: u64) -> c_int {
+    guard_ffi(|| {
+        resolve(with_handle(handle, |reference| {
+            let mut cache = match reference.prepared.lock() {
+                Ok(cache) => cache,
+                Err(poisoned) => poisoned.into_inner(),
+            };
+            if cache.remove(stmt) {
+                RC_OK
+            } else {
+                set_last_error("ruscadb_prepare_free: stmt desconocido o ya liberado");
+                RC_DOMAIN_ERROR
+            }
+        }))
+    })
+}
+
+/// Copia a `out_buf` el JSON de capacidades del ABI (símbolos preparados).
+///
+/// Semántica de buffer igual que [`ruscadb_version`]: si `out_buf` es nulo o
+/// no cabe, devuelve la longitud requerida (sin NUL) sin escribir.
+///
+/// Returns:
+///     Bytes requeridos para el JSON.
+#[unsafe(no_mangle)]
+pub extern "C" fn ruscadb_capabilities(out_buf: *mut c_char, buf_len: usize) -> usize {
+    guard_ffi_usize(|| {
+        let json = format!(
+            r#"{{"abi_version":{},"prepared":true,"symbols":["ruscadb_prepare","ruscadb_execute_prepared","ruscadb_prepare_free"]}}"#,
+            RUSCADB_ABI_VERSION
+        );
+        let bytes = json.as_bytes();
+        if out_buf.is_null() || buf_len < bytes.len() + 1 {
+            return bytes.len();
+        }
+        // SAFETY: `out_buf` no es nulo y tiene capacidad para `bytes.len() + 1`.
+        unsafe {
+            core::ptr::copy_nonoverlapping(bytes.as_ptr(), out_buf.cast::<u8>(), bytes.len());
+            *out_buf.add(bytes.len()) = 0;
+        }
+        bytes.len()
+    })
+}
+
 /// Crea una tabla con las columnas declaradas en JSON.
 ///
 /// `columns_json`: array de objetos `{"name": str, "type": "Bool"|"Int"|"Float"|"Text"}`.
@@ -688,90 +968,12 @@ pub extern "C" fn ruscadb_insert_record(
                     return RC_DOMAIN_ERROR;
                 }
             };
-            let scalars_obj = parsed.get("scalars").and_then(|v| v.as_object());
-            let mut scalars = ruscadb::ScalarMap::default();
-            if let Some(obj) = scalars_obj {
-                for (k, v) in obj {
-                    let sv = parse_scalar(v);
-                    match sv {
-                        Some(val) => {
-                            scalars.insert(k.clone(), val);
-                        }
-                        None => {
-                            set_last_error("ruscadb_insert_record: scalar invalido");
-                            return RC_DOMAIN_ERROR;
-                        }
-                    }
+            let record = match record_from_json(&parsed) {
+                Ok(record) => record,
+                Err(reason) => {
+                    set_last_error(&format!("ruscadb_insert_record: {reason}"));
+                    return RC_DOMAIN_ERROR;
                 }
-            }
-            let mut vector = None;
-            if let Some(arr) = parsed.get("vector").and_then(|v| v.as_array()) {
-                let floats: Vec<f32> = arr
-                    .iter()
-                    .filter_map(|x| x.as_f64().map(|f| f as f32))
-                    .collect();
-                let meta = parsed.get("vector_meta");
-                let model_id = meta
-                    .and_then(|m| m.get("model_id"))
-                    .and_then(|x| x.as_str())
-                    .unwrap_or("swarmind")
-                    .to_string();
-                let dim = meta
-                    .and_then(|m| m.get("dim"))
-                    .and_then(|x| x.as_u64())
-                    .unwrap_or(floats.len() as u64) as usize;
-                let metric_str = meta
-                    .and_then(|m| m.get("metric"))
-                    .and_then(|x| x.as_str())
-                    .unwrap_or("L2");
-                let metric = match metric_str {
-                    "Cosine" => ruscadb::Metric::Cosine,
-                    "InnerProduct" => ruscadb::Metric::InnerProduct,
-                    _ => ruscadb::Metric::L2,
-                };
-                let emb_meta = ruscadb::EmbeddingMeta {
-                    model_id,
-                    dim,
-                    metric,
-                };
-                match ruscadb::Embedding::new(floats, emb_meta) {
-                    Ok(e) => vector = Some(e),
-                    Err(err) => {
-                        set_last_error(&format!(
-                            "ruscadb_insert_record: embedding invalido: {err}"
-                        ));
-                        return RC_DOMAIN_ERROR;
-                    }
-                }
-            }
-            let doc = parsed.get("doc").cloned();
-            // edges (grafo): array de {"label": str, "target": ULID}
-            let mut edges_out = Vec::new();
-            if let Some(arr) = parsed.get("edges").and_then(|v| v.as_array()) {
-                for e in arr {
-                    let label = e
-                        .get("label")
-                        .and_then(|x| x.as_str())
-                        .unwrap_or("link")
-                        .to_string();
-                    let target = e.get("target").and_then(|x| x.as_str()).unwrap_or("");
-                    if let Ok(rid) = ruscadb::RecordId::from_string(target) {
-                        edges_out.push(ruscadb::Edge { label, node: rid });
-                    }
-                }
-            }
-            let edges = ruscadb::EdgeSet {
-                out: edges_out,
-                incoming: Vec::new(),
-            };
-            let record = ruscadb::Record {
-                id: ruscadb::RecordId::new(),
-                scalars,
-                doc,
-                edges,
-                vector,
-                blob: None,
-                meta: ruscadb::RecordMeta::default(),
             };
             let rid_str = record.id.to_string();
             LAST_INSERTED_ID
@@ -780,6 +982,120 @@ pub extern "C" fn ruscadb_insert_record(
                 Ok(_) => RC_OK,
                 Err(e) => {
                     set_last_error(&format!("ruscadb_insert_record: {e}"));
+                    RC_DOMAIN_ERROR
+                }
+            }
+        }))
+    })
+}
+
+/// Inserta un lote de registros con **una sola** transacción y un solo commit.
+///
+/// `records_json` es un array de objetos con la misma forma que
+/// `ruscadb_insert_record`:
+/// `[{"scalars":{...},"vector":[...],"vector_meta":{...},"doc":...,"edges":[...]}]`.
+/// La validación de esquema ocurre **antes** de escribir: si una fila es
+/// inválida, no se publica ninguna y la transacción activa se aborta
+/// (SPEC-0212, AC-0212-06).
+///
+/// `out_ids` recibe un array JSON con los `RecordId` insertados, en orden. Si
+/// es nulo no se escribe salida; si el buffer es insuficiente se devuelve
+/// [`RC_BUFFER_TOO_SMALL`] **antes** de insertar (operación atómica).
+///
+/// Args:
+///     handle: Handle vivo devuelto por [`ruscadb_open`].
+///     table: Tabla destino.
+///     records_json: Array JSON de registros.
+///     out_ids: Buffer destino del array de ids (o nulo).
+///     buf_len: Capacidad de `out_ids` en bytes.
+///
+/// Returns:
+///     [`RC_OK`] si el lote se confirmó/encoló, o un código de error.
+#[unsafe(no_mangle)]
+pub extern "C" fn ruscadb_insert_batch(
+    handle: *mut RuscadbHandle,
+    table: *const c_char,
+    records_json: *const c_char,
+    out_ids: *mut c_char,
+    buf_len: usize,
+) -> c_int {
+    guard_ffi(|| {
+        if table.is_null() || records_json.is_null() {
+            set_last_error("ruscadb_insert_batch: puntero nulo (table/records_json)");
+            return RC_NULL_POINTER;
+        }
+        let table_name = unsafe { CStr::from_ptr(table) }
+            .to_string_lossy()
+            .into_owned();
+        let records_text = unsafe { CStr::from_ptr(records_json) }
+            .to_string_lossy()
+            .into_owned();
+        let parsed: serde_json::Value = match serde_json::from_str(&records_text) {
+            Ok(value) => value,
+            Err(error) => {
+                set_last_error(&format!("ruscadb_insert_batch: json invalido: {error}"));
+                return RC_DOMAIN_ERROR;
+            }
+        };
+        let items = match parsed.as_array() {
+            Some(items) => items,
+            None => {
+                set_last_error("ruscadb_insert_batch: records_json debe ser un array");
+                return RC_DOMAIN_ERROR;
+            }
+        };
+        let mut records = Vec::with_capacity(items.len());
+        for (index, item) in items.iter().enumerate() {
+            match record_from_json(item) {
+                Ok(record) => records.push(record),
+                Err(reason) => {
+                    set_last_error(&format!("ruscadb_insert_batch: fila {index}: {reason}"));
+                    return RC_DOMAIN_ERROR;
+                }
+            }
+        }
+        // Pre-serializa los ids para no insertar si el buffer no cabe.
+        let ids: Vec<String> = records.iter().map(|record| record.id.to_string()).collect();
+        let ids_json = match serde_json::to_string(&ids) {
+            Ok(json) => json,
+            Err(error) => {
+                set_last_error(&format!(
+                    "ruscadb_insert_batch: no se serializan ids: {error}"
+                ));
+                return RC_DOMAIN_ERROR;
+            }
+        };
+        if !out_ids.is_null() && buf_len < ids_json.len() + 1 {
+            set_last_error(&format!(
+                "ruscadb_insert_batch: buffer insuficiente: se requieren {} bytes",
+                ids_json.len() + 1
+            ));
+            return RC_BUFFER_TOO_SMALL;
+        }
+        resolve(with_handle(handle, |reference| {
+            let mut db = lock_handle(reference);
+            match db.insert_many(&table_name, records) {
+                Ok(inserted) => {
+                    if let Some(last) = inserted.last() {
+                        LAST_INSERTED_ID.with(|cell| {
+                            *cell.borrow_mut() = CString::new(last.to_string()).unwrap_or_default();
+                        });
+                    }
+                    if out_ids.is_null() {
+                        RC_OK
+                    } else {
+                        write_string_out(&ids_json, out_ids, buf_len)
+                    }
+                }
+                Err(error) => {
+                    // Atomicidad: si el lote falló a mitad, vuelve al último
+                    // estado confirmado (también aborta la transacción activa).
+                    match db.rollback() {
+                        Ok(()) => set_last_error(&format!("ruscadb_insert_batch: {error}")),
+                        Err(rollback) => set_last_error(&format!(
+                            "ruscadb_insert_batch: {error}; rollback falló: {rollback}"
+                        )),
+                    }
                     RC_DOMAIN_ERROR
                 }
             }
@@ -817,6 +1133,148 @@ fn parse_scalar(v: &serde_json::Value) -> Option<ruscadb::ScalarValue> {
         }
         _ => None,
     }
+}
+
+/// Convierte un parámetro JSON del ABI a [`ruscadb::ParamValue`].
+///
+/// Acepta la forma tipada del contrato
+/// (`{"type":"int|float|text|bool|null","value":...}`) y, por conveniencia,
+/// escalares JSON desnudos. Nunca interpola el valor en SQL.
+fn parse_param_json(value: &serde_json::Value) -> Result<ruscadb::ParamValue, String> {
+    if let Some(object) = value.as_object() {
+        let kind = object
+            .get("type")
+            .and_then(|item| item.as_str())
+            .ok_or_else(|| "parametro sin 'type'".to_string())?
+            .to_ascii_lowercase();
+        let payload = object.get("value").unwrap_or(&serde_json::Value::Null);
+        return match kind.as_str() {
+            "int" => payload
+                .as_i64()
+                .map(ruscadb::ParamValue::Int)
+                .ok_or_else(|| "parametro int invalido".to_string()),
+            "float" => payload
+                .as_f64()
+                .map(ruscadb::ParamValue::Float)
+                .ok_or_else(|| "parametro float invalido".to_string()),
+            "text" => payload
+                .as_str()
+                .map(|text| ruscadb::ParamValue::Text(text.to_string()))
+                .ok_or_else(|| "parametro text invalido".to_string()),
+            "bool" => payload
+                .as_bool()
+                .map(ruscadb::ParamValue::Bool)
+                .ok_or_else(|| "parametro bool invalido".to_string()),
+            "null" => Ok(ruscadb::ParamValue::Null),
+            other => Err(format!("tipo de parametro desconocido: {other}")),
+        };
+    }
+    match value {
+        serde_json::Value::Null => Ok(ruscadb::ParamValue::Null),
+        serde_json::Value::Bool(flag) => Ok(ruscadb::ParamValue::Bool(*flag)),
+        serde_json::Value::Number(number) => {
+            if let Some(integer) = number.as_i64() {
+                Ok(ruscadb::ParamValue::Int(integer))
+            } else {
+                number
+                    .as_f64()
+                    .map(ruscadb::ParamValue::Float)
+                    .ok_or_else(|| "numero de parametro invalido".to_string())
+            }
+        }
+        serde_json::Value::String(text) => Ok(ruscadb::ParamValue::Text(text.clone())),
+        _ => Err("parametro JSON no soportado".to_string()),
+    }
+}
+
+/// Construye un [`ruscadb::Record`] desde la forma JSON del ABI.
+///
+/// Forma aceptada (la misma de `ruscadb_insert_record`):
+/// `{"scalars":{col: valor}, "vector":[f32...],
+///   "vector_meta":{"model_id":str,"dim":int,"metric":"L2"|"Cosine"|"InnerProduct"},
+///   "doc": any, "edges":[{"label":str,"target":ULID}]}`.
+///
+/// Args:
+///     parsed: Objeto JSON ya deserializado.
+///
+/// Returns:
+///     Registro con un `RecordId` nuevo.
+///
+/// Errors:
+///     Mensaje legible (WHAT) sin el prefijo de la función pública; el
+///     llamador lo antepone y lo publica en `ruscadb_last_error`.
+fn record_from_json(parsed: &serde_json::Value) -> Result<ruscadb::Record, String> {
+    let mut scalars = ruscadb::ScalarMap::default();
+    if let Some(obj) = parsed.get("scalars").and_then(|v| v.as_object()) {
+        for (k, v) in obj {
+            let sv = parse_scalar(v).ok_or_else(|| format!("scalar invalido en '{k}'"))?;
+            scalars.insert(k.clone(), sv);
+        }
+    }
+    let mut vector = None;
+    if let Some(arr) = parsed.get("vector").and_then(|v| v.as_array()) {
+        let floats: Vec<f32> = arr
+            .iter()
+            .filter_map(|x| x.as_f64().map(|f| f as f32))
+            .collect();
+        let meta = parsed.get("vector_meta");
+        let model_id = meta
+            .and_then(|m| m.get("model_id"))
+            .and_then(|x| x.as_str())
+            .unwrap_or("swarmind")
+            .to_string();
+        let dim = meta
+            .and_then(|m| m.get("dim"))
+            .and_then(|x| x.as_u64())
+            .unwrap_or(floats.len() as u64) as usize;
+        let metric_str = meta
+            .and_then(|m| m.get("metric"))
+            .and_then(|x| x.as_str())
+            .unwrap_or("L2");
+        let metric = match metric_str {
+            "Cosine" => ruscadb::Metric::Cosine,
+            "InnerProduct" => ruscadb::Metric::InnerProduct,
+            _ => ruscadb::Metric::L2,
+        };
+        let embedding = ruscadb::Embedding::new(
+            floats,
+            ruscadb::EmbeddingMeta {
+                model_id,
+                dim,
+                metric,
+            },
+        )
+        .map_err(|err| format!("embedding invalido: {err}"))?;
+        vector = Some(embedding);
+    }
+    let doc = parsed.get("doc").cloned();
+    // edges (grafo): array de {"label": str, "target": ULID}
+    let mut edges_out = Vec::new();
+    if let Some(arr) = parsed.get("edges").and_then(|v| v.as_array()) {
+        for e in arr {
+            let label = e
+                .get("label")
+                .and_then(|x| x.as_str())
+                .unwrap_or("link")
+                .to_string();
+            let target = e.get("target").and_then(|x| x.as_str()).unwrap_or("");
+            if let Ok(rid) = ruscadb::RecordId::from_string(target) {
+                edges_out.push(ruscadb::Edge { label, node: rid });
+            }
+        }
+    }
+    Ok(ruscadb::Record {
+        id: ruscadb::RecordId::new(),
+        scalars,
+        doc,
+        edges: ruscadb::EdgeSet {
+            out: edges_out,
+            incoming: Vec::new(),
+        },
+        vector,
+        blob: None,
+        meta: ruscadb::RecordMeta::default(),
+    })
 }
 
 /// Lista las tablas del catalogo (nombres separados por coma).
@@ -999,6 +1457,7 @@ pub extern "C" fn ruscadb_open_encrypted(
                     magic: HANDLE_MAGIC,
                     data_path: data_path_buf.clone(),
                     database: Mutex::new(database),
+                    prepared: Mutex::new(PreparedCache::default()),
                 });
                 let raw = Box::into_raw(handle);
                 register(raw as usize);
@@ -1763,6 +2222,7 @@ pub extern "C" fn ruscadb_open_opts(
                     magic: HANDLE_MAGIC,
                     data_path: data_path_buf.clone(),
                     database: Mutex::new(database),
+                    prepared: Mutex::new(PreparedCache::default()),
                 });
                 let raw = Box::into_raw(handle);
                 register(raw as usize);
@@ -2174,6 +2634,7 @@ mod tests {
             magic: 0,
             data_path: path.clone(),
             database: Mutex::new(database),
+            prepared: Mutex::new(PreparedCache::default()),
         });
         let raw: *mut RuscadbHandle = &mut *fake;
         assert!(register(raw as usize));

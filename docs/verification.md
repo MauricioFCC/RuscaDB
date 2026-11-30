@@ -489,19 +489,19 @@ el parseo de T1/T2/T3.
 
 ---
 
-## Última verificación de cierre (2026-11-02)
+## Última verificación de cierre (2026-11-30)
 
 ```text
-cargo test --workspace --all-features -j 4   225 suites, 1283 tests, 0 fallos
+cargo test --workspace --all-features -j 4   227 suites, 1297 tests, 0 fallos
 cargo clippy --workspace --all-targets --all-features -- -D warnings   OK
 cargo fmt --all -- --check                    OK
 cargo xtask audit                             0 ACs sin test, 0 todo!/unimplemented!
-cargo xtask check-specs                       205 specs (205 impl, 0 accepted, 0 proposed)
-cargo xtask trace                             680 AC
+cargo xtask check-specs                       207 specs (207 impl, 0 accepted, 0 proposed)
+cargo xtask trace                             694 AC
 cargo xtask contract                          OK
 cargo xtask check-architecture / check-unsafe OK
 python scripts/check_ci_config.py             OK (incluye conformance ubuntu+windows)
-python scripts/check_docs.py                  OK (29 ficheros, 65 enlaces)
+python scripts/check_docs.py                  OK (37 ficheros, 66 enlaces)
 python scripts/check_disk.py --min-free-gb 10  OK (preflight de espacio en target/)
 python scripts/coverage_gate.py lcov.info ...  PASS (core 84.9, txn 97.0, wal 94.0)
 cargo xtask mutation-score (parcial)          85,71 % (objetivo nightly >= 85 %)

@@ -66,7 +66,9 @@ extendido (RQL)**.
 - `create_table` con esquema (`ColumnDef { name, col_type }`), tipos: `Bool`, `Int`, `Float`, `Text`.
 - Varios índices secundarios por tabla (SPEC-0104): `create_index(table, column)`, una columna por índice.
 - `insert` escalar con coerción `Int→Float`.
-- `insert_many`: N registros, un solo commit (un frame WAL + un fsync).
+- `insert_many`: N registros, un solo commit (un frame WAL + un `fsync`);
+  expuesto en el C-ABI como `ruscadb_insert_batch` dentro de
+  `ruscadb_begin`/`ruscadb_commit` (SPEC-0212).
 - RQL: `SELECT *`, `WHERE`, proyección, `LIMIT`/`OFFSET`, `ORDER BY`, `GROUP BY`, `DISTINCT`, `JOIN`.
 
 ### 2.3 DML en RQL
@@ -105,7 +107,9 @@ extendido (RQL)**.
 - Expresiones SQL: `OR`, `NOT`, `IN`, `BETWEEN`, `LIKE/ILIKE`, `IS [NOT] NULL`,
   `COALESCE`, `NULLIF` y `CASE` (SPEC-0161/0183).
 - Operaciones de conjuntos: `UNION [ALL]`, `INTERSECT`, `EXCEPT` (SPEC-0164).
-- Prepared statements: `prepare`/`execute_prepared` y `RuscaError::code()` (SPEC-0184).
+- Prepared statements: `prepare`/`execute_prepared` y `RuscaError::code()`
+  (SPEC-0184), expuestos en el C-ABI como `ruscadb_prepare`,
+  `ruscadb_execute_prepared` y `ruscadb_prepare_free` (SPEC-0211).
 - `KNN ... USING AUTO|QUANTIZED|FILTERED|EXACT` (SPEC-0181) y equivalentes en la
   C-ABI (`ruscadb_search_quantized`, `ruscadb_search_filtered`).
 - HNSW index.

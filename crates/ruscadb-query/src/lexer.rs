@@ -607,15 +607,38 @@ impl<'a> Lexer<'a> {
     }
 
     /// Lee un número entero o flotante, rechazando overflow y no-finitos.
+    ///
+    /// Acepta notación científica (`1e-05`, `1E+20`) además de la forma
+    /// posicional (`1.5`), porque los embeddings reales la usan (SPEC-0212).
     fn read_number(&mut self, position: usize) -> Result<Token, RuscaError> {
         let start = self.index;
         let mut is_float = false;
+        let mut has_exponent = false;
         while self.index < self.bytes.len() {
             match self.bytes[self.index] {
                 b'0'..=b'9' => self.index += 1,
-                b'.' if !is_float => {
+                b'.' if !is_float && !has_exponent => {
                     is_float = true;
                     self.index += 1;
+                }
+                b'e' | b'E' if !has_exponent => {
+                    has_exponent = true;
+                    is_float = true;
+                    self.index += 1;
+                    if self
+                        .bytes
+                        .get(self.index)
+                        .is_some_and(|byte| *byte == b'+' || *byte == b'-')
+                    {
+                        self.index += 1;
+                    }
+                    let exponent_start = self.index;
+                    while self.bytes.get(self.index).is_some_and(u8::is_ascii_digit) {
+                        self.index += 1;
+                    }
+                    if self.index == exponent_start {
+                        return Err(parse_error("exponente inválido", position));
+                    }
                 }
                 _ => break,
             }

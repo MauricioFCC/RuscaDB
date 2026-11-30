@@ -210,3 +210,5 @@
 | SPEC-0208 | `release_availability` | implemented | real | `release_availability.md` |
 | SPEC-0209 | `ddl_rql` | implemented | real | `ddl_rql.md` |
 | SPEC-0210 | `result_streaming` | implemented | real | `result_streaming.md` |
+| SPEC-0211 | `prepared_statements_ffi` | implemented | real | `prepared_statements_ffi.md` |
+| SPEC-0212 | `bulk_write_path` | implemented | real | `bulk_write_path.md` |

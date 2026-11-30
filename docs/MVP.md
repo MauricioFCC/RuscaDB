@@ -51,7 +51,8 @@ cifrado.
   deslizantes, remuestreo con relleno, `percentile`, `rate` y `moving_average`
   sobre `ScalarValue::TimestampMillis`.
 - **Escritura por lotes**: `insert_many` confirma N registros con un único
-  commit (un frame WAL + un `fsync`).
+  commit (un frame WAL + un `fsync`); el C-ABI añade `ruscadb_begin` +
+  `ruscadb_insert_batch` + `ruscadb_commit` (SPEC-0212).
 - **Borrado lógico MVCC + GC**: `delete` por `RecordId` (idempotente), visibilidad
   por snapshot (`snapshot` / `execute_at` / `get_record`) y purga física con
   `reap`.

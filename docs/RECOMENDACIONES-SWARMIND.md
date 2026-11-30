@@ -19,7 +19,7 @@ Swarmind es cliente C-ABI de RuscaDB (ctypes, sin reimplementar el motor):
 | Blobs `put/get/attach/gc` | usado | ingesta adjunta PDF/imagen ≤8 MiB |
 | Backup/integridad/LSN/explain/time-travel | usado | `!db backup/health/explain/time-travel` |
 | Async (writer actor/batcher) | expuesto | métodos async; sin caller de producción aún |
-| Prepared nativo | **bloqueado** | el crate lo tiene; el C-ABI **no lo exporta** |
+| Prepared nativo | **exportado** | `ruscadb_prepare`/`execute_prepared`/`prepare_free` (SPEC-0211) |
 | 3VL / RCOL1 / cifrado | no usado | DLL vieja; evaluar tras rebuild/estabilización |
 
 Evidencia del probe en Swarmind: **22 features, 19 disponibles**; faltan
@@ -115,8 +115,8 @@ debe reportar los 4 símbolos nuevos.
 ## 5. Checklist para el release de RuscaDB
 
 - [ ] `ruscadb_search_filtered`/`search_quantized` documentados con ejemplo Python.
-- [ ] `prepare`/`execute_prepared` exportados en el C-ABI + test de contrato.
-- [ ] `ruscadb_version()` o capabilities JSON.
+- [x] `prepare`/`execute_prepared` exportados en el C-ABI + test de contrato.
+- [x] `ruscadb_version()` o capabilities JSON (`ruscadb_capabilities`).
 - [ ] Límite/streaming de blobs documentado.
 - [ ] `ruscadb mcp --db` documentado para clientes MCP.
 - [ ] Benchmarks de recall/latencia publicados (no solo tests).

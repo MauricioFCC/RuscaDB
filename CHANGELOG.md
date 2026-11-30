@@ -35,6 +35,13 @@ proyecto se adhiere a [Semantic Versioning](https://semver.org/lang/es/).
 
 ### Added
 
+- **Ciclo 37 (2026-11-30)**: **SPEC-0211 + SPEC-0212** paridad de escritura:
+  `ruscadb_begin` / `ruscadb_insert_batch` agrupan N filas en una transacción
+  (un `fsync`, una carga de catálogo y un build CSR por lote) con atomicidad
+  por staging; `ruscadb_prepare` / `ruscadb_execute_prepared` /
+  `ruscadb_prepare_free` exponen prepared statements con parámetros tipados y
+  LRU 128; el lexer acepta vectores en notación científica (`1e-05`, `1e+20`);
+  wrapper Python con `prepare`/`execute_prepared`/`Connection`.
 - **Ciclo 36 (2026-11-05)**: **SPEC-0210** streaming de resultados:
   `Database::execute_stream(query, callback)` recorre el heap fila a fila
   (memoria O(1), parada temprana con `Ok(false)`) aplicando visibilidad MVCC,
