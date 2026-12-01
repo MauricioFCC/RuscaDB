@@ -94,6 +94,8 @@ def check(root: pathlib.Path) -> list[str]:
         issues.append("release.yml no publica .sha256")
     if "cyclonedx" not in workflow.lower() and "SBOM" not in workflow:
         issues.append("release.yml sin SBOM")
+    if "ruscadb-sbom-cyclonedx.json" not in workflow:
+        issues.append("release.yml no adjunta el SBOM al release")
 
     for installer in ("install.sh", "install.ps1"):
         text = _read(root / "scripts" / installer, issues)

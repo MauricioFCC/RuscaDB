@@ -88,6 +88,10 @@ fn test_ac_0208_03_release_workflow() {
         yaml.contains("ruscadb-${{ matrix.target }}.sha256"),
         "release.yml no publica checksum"
     );
+    assert!(
+        yaml.contains("ruscadb-sbom-cyclonedx.json"),
+        "release.yml no adjunta el SBOM"
+    );
 }
 
 /// AC-0208-04 — README e instalación documentan fallback y `--dry-run`.

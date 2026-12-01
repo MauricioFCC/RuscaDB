@@ -61,6 +61,25 @@ with ruscadb.Connection("mi.db") as conn:
     print(ruscadb.search_filtered(conn.handle, "docs", [0.1, 0.2, 0.3], 5, ids))
 ```
 
+### Prepared statements (Python)
+
+```python
+with ruscadb.Connection("mi.db") as conn:
+    stmt = conn.prepare("SELECT * FROM t WHERE id = $1")
+    print(stmt.execute(42))
+    stmt.close()
+```
+
+### Batch (Python)
+
+```python
+with ruscadb.Connection("mi.db") as conn:
+    ruscadb.begin(conn.handle)
+    ids = ruscadb.insert_batch(conn.handle, "t", [{"scalars": {"id": 1}}])
+    conn.commit()
+    ruscadb.insert_batch_jsonl(conn.handle, "t", "lote.jsonl", chunk_rows=1024)
+```
+
 ## Node.js (koffi)
 
 Instala la única dependencia del wrapper:
@@ -90,6 +109,15 @@ ruscadb.close(reopened);
 const stmt = ruscadb.prepare(handle, "SELECT * FROM t WHERE id = $1");
 console.log(ruscadb.executePrepared(handle, stmt, [{ type: "int", value: 42 }]));
 ruscadb.prepareFree(handle, stmt);
+```
+
+### Batch (Node)
+
+```js
+ruscadb.begin(handle);
+const ids = ruscadb.insertBatch(handle, "t", [{ scalars: { id: 1 } }]);
+ruscadb.commit(handle);
+ruscadb.insertBatchJsonl(handle, "t", "lote.jsonl", 1024);
 ```
 
 ## Contrato del C-ABI

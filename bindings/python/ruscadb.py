@@ -137,6 +137,25 @@ def load_library(path: str | os.PathLike[str] | None = None) -> ctypes.CDLL:
     library.ruscadb_write_page.restype = c_int
     library.ruscadb_commit.argtypes = [c_void_p]
     library.ruscadb_commit.restype = c_int
+    library.ruscadb_begin.argtypes = [c_void_p]
+    library.ruscadb_begin.restype = c_int
+    library.ruscadb_insert_batch.argtypes = [
+        c_void_p,
+        c_char_p,
+        c_char_p,
+        c_char_p,
+        c_size_t,
+    ]
+    library.ruscadb_insert_batch.restype = c_int
+    library.ruscadb_insert_batch_jsonl.argtypes = [
+        c_void_p,
+        c_char_p,
+        c_char_p,
+        c_char_p,
+        c_size_t,
+        c_size_t,
+    ]
+    library.ruscadb_insert_batch_jsonl.restype = c_int
     library.ruscadb_close.argtypes = [c_void_p]
     library.ruscadb_close.restype = c_int
     library.ruscadb_execute_len.argtypes = [c_void_p, c_char_p]
@@ -500,6 +519,50 @@ def search_filtered(
     return buffer.value.decode("utf-8", errors="replace")
 
 
+def begin(handle: c_void_p) -> None:
+    """Abre una transacción explícita (SPEC-0212)."""
+    _check(_lib().ruscadb_begin(handle))
+
+
+def insert_batch(
+    handle: c_void_p, table: str, records: list[dict]
+) -> list[str]:
+    """Inserta un lote con una sola transacción y devuelve los ids."""
+    payload = json.dumps(records, separators=(",", ":")).encode("utf-8")
+    buffer = ctypes.create_string_buffer(4 << 20)
+    _check(
+        _lib().ruscadb_insert_batch(
+            handle,
+            table.encode("utf-8"),
+            payload,
+            buffer,
+            c_size_t(len(buffer)),
+        )
+    )
+    return json.loads(buffer.value.decode("utf-8", errors="replace"))
+
+
+def insert_batch_jsonl(
+    handle: c_void_p,
+    table: str,
+    path: str | os.PathLike[str],
+    chunk_rows: int = 1024,
+) -> list[str]:
+    """Inserta un archivo JSONL en streaming (memoria O(chunk))."""
+    buffer = ctypes.create_string_buffer(4 << 20)
+    _check(
+        _lib().ruscadb_insert_batch_jsonl(
+            handle,
+            table.encode("utf-8"),
+            os.fsencode(os.fspath(path)),
+            buffer,
+            c_size_t(len(buffer)),
+            c_size_t(chunk_rows),
+        )
+    )
+    return json.loads(buffer.value.decode("utf-8", errors="replace"))
+
+
 def create_table(handle: c_void_p, name: str, columns: list[dict[str, str]]) -> None:
     """Crea una tabla con columnas ``{"name","type"}``."""
     payload = json.dumps(columns, separators=(",", ":")).encode("utf-8")
@@ -546,6 +609,9 @@ __all__ = [
     "read_page",
     "write_page",
     "commit",
+    "begin",
+    "insert_batch",
+    "insert_batch_jsonl",
     "close",
     "execute",
     "prepare",

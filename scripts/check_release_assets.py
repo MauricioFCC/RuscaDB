@@ -69,6 +69,8 @@ def check(root: pathlib.Path) -> list[str]:
             break
     if "ruscadb-${{ matrix.target }}.sha256" not in yaml:
         issues.append("release.yml no publica checksums .sha256")
+    if "ruscadb-sbom-cyclonedx.json" not in yaml:
+        issues.append("release.yml no publica el SBOM como asset")
 
     for path in (install_sh, install_ps1):
         if not path.exists():

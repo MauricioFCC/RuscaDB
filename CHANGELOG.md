@@ -35,6 +35,9 @@ proyecto se adhiere a [Semantic Versioning](https://semver.org/lang/es/).
 
 ### Added
 
+- **Ciclo 39 (2026-12-01)**: wrappers batch Python/Node (`begin`,
+  `insert_batch`, `insert_batch_jsonl`), SBOM CycloneDX como asset del release y
+  verificación de assets (checksums consolidados).
 - **Ciclo 38 (2026-11-30)**: **SPEC-0213** checklist de release:
   `docs/release-checklist.md` (versión/gates/ABI/bindings/benchmarks/assets),
   `docs/release-benchmarks.md` (recall@5/p50) y

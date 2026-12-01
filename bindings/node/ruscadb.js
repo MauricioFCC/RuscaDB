@@ -122,6 +122,22 @@ function loadSymbols(explicitPath) {
       'size_t',
     ]),
     commit: library.func('ruscadb_commit', 'int', [koffi.pointer('void')]),
+    begin: library.func('ruscadb_begin', 'int', [koffi.pointer('void')]),
+    insertBatch: library.func('ruscadb_insert_batch', 'int', [
+      koffi.pointer('void'),
+      'str',
+      'str',
+      'char *',
+      'size_t',
+    ]),
+    insertBatchJsonl: library.func('ruscadb_insert_batch_jsonl', 'int', [
+      koffi.pointer('void'),
+      'str',
+      'str',
+      'char *',
+      'size_t',
+      'size_t',
+    ]),
     close: library.func('ruscadb_close', 'int', [koffi.pointer('void')]),
     createTable: library.func('ruscadb_create_table', 'int', [
       koffi.pointer('void'),
@@ -247,6 +263,48 @@ function buildApi(symbols) {
      */
     commit(handle) {
       check(symbols.commit(handle));
+    },
+
+    /**
+     * Abre una transacción explícita.
+     *
+     * @param {object} handle Handle devuelto por `open`.
+     */
+    begin(handle) {
+      check(symbols.begin(handle));
+    },
+
+    /**
+     * Inserta un lote con una sola transacción y devuelve los ids.
+     *
+     * @param {object} handle Handle devuelto por `open`.
+     * @param {string} table Tabla destino.
+     * @param {Array<object>} records Registros JSON.
+     * @returns {string[]} Ids insertados.
+     */
+    insertBatch(handle, table, records) {
+      const buffer = Buffer.alloc(4 << 20);
+      check(symbols.insertBatch(handle, table, JSON.stringify(records), buffer, buffer.length));
+      const end = buffer.indexOf(0);
+      return JSON.parse(buffer.toString('utf8', 0, end < 0 ? buffer.length : end));
+    },
+
+    /**
+     * Inserta un archivo JSONL en streaming (memoria O(chunk)).
+     *
+     * @param {object} handle Handle devuelto por `open`.
+     * @param {string} table Tabla destino.
+     * @param {string} path Ruta del archivo JSONL.
+     * @param {number} [chunkRows=1024] Filas por chunk.
+     * @returns {string[]} Ids insertados.
+     */
+    insertBatchJsonl(handle, table, path, chunkRows = 1024) {
+      const buffer = Buffer.alloc(4 << 20);
+      check(
+        symbols.insertBatchJsonl(handle, table, path, buffer, buffer.length, chunkRows)
+      );
+      const end = buffer.indexOf(0);
+      return JSON.parse(buffer.toString('utf8', 0, end < 0 ? buffer.length : end));
     },
 
     /**
@@ -405,6 +463,10 @@ const api = {
   readPage: (handle, pageId) => load().readPage(handle, pageId),
   writePage: (handle, pageId, data) => load().writePage(handle, pageId, data),
   commit: (handle) => load().commit(handle),
+  begin: (handle) => load().begin(handle),
+  insertBatch: (handle, table, records) => load().insertBatch(handle, table, records),
+  insertBatchJsonl: (handle, table, path, chunkRows) =>
+    load().insertBatchJsonl(handle, table, path, chunkRows),
   close: (handle) => load().close(handle),
   execute: (handle, sql) => load().execute(handle, sql),
   createTable: (handle, name, columns) => load().createTable(handle, name, columns),
