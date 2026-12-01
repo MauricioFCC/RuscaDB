@@ -21,6 +21,7 @@ use core::ffi::{c_char, c_int};
 use std::cell::RefCell;
 use std::collections::{BTreeSet, HashMap, HashSet, VecDeque};
 use std::ffi::{CStr, CString};
+use std::io::{BufRead, BufReader};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::PathBuf;
 use std::sync::{Mutex, MutexGuard, OnceLock};
@@ -55,6 +56,11 @@ const HANDLE_MAGIC: u64 = 0x5255_5343_4144_4231;
 
 /// Máximo de sentencias preparadas por handle (LRU, SPEC-0211).
 const MAX_PREPARED: usize = 128;
+
+/// Tope por defecto del JSON inline de un lote (SPEC-0212).
+///
+/// Los lotes mayores deben usar `ruscadb_insert_batch_jsonl` (streaming).
+const MAX_INLINE_BATCH_BYTES: usize = 64 * 1024 * 1024;
 
 /// Cache de sentencias preparadas por handle.
 ///
@@ -857,7 +863,7 @@ pub extern "C" fn ruscadb_prepare_free(handle: *mut RuscadbHandle, stmt: u64) ->
 pub extern "C" fn ruscadb_capabilities(out_buf: *mut c_char, buf_len: usize) -> usize {
     guard_ffi_usize(|| {
         let json = format!(
-            r#"{{"abi_version":{},"prepared":true,"symbols":["ruscadb_prepare","ruscadb_execute_prepared","ruscadb_prepare_free"]}}"#,
+            r#"{{"abi_version":{},"prepared":true,"symbols":["ruscadb_prepare","ruscadb_execute_prepared","ruscadb_prepare_free","ruscadb_search_quantized","ruscadb_search_filtered","ruscadb_version"]}}"#,
             RUSCADB_ABI_VERSION
         );
         let bytes = json.as_bytes();
@@ -1030,6 +1036,18 @@ pub extern "C" fn ruscadb_insert_batch(
         let records_text = unsafe { CStr::from_ptr(records_json) }
             .to_string_lossy()
             .into_owned();
+        // Control de memoria: el lote inline se acota antes de parsear/staging.
+        let limit = match with_handle(handle, |reference| lock_handle(reference).memory_budget()) {
+            Ok(limit) => limit.unwrap_or(MAX_INLINE_BATCH_BYTES),
+            Err(code) => return code,
+        };
+        if records_text.len() > limit {
+            set_last_error(&format!(
+                "ruscadb_insert_batch: lote inline de {} bytes > limite {limit}; usa ruscadb_insert_batch_jsonl",
+                records_text.len()
+            ));
+            return RC_DOMAIN_ERROR;
+        }
         let parsed: serde_json::Value = match serde_json::from_str(&records_text) {
             Ok(value) => value,
             Err(error) => {
@@ -1099,6 +1117,164 @@ pub extern "C" fn ruscadb_insert_batch(
                     RC_DOMAIN_ERROR
                 }
             }
+        }))
+    })
+}
+
+/// Inserta un archivo JSONL en streaming, con memoria acotada por `chunk_rows`.
+///
+/// Cada línea del archivo es un objeto con la forma de
+/// `ruscadb_insert_record`. Las filas se agrupan en chunks y se insertan con
+/// [`ruscadb::Database::insert_many`] dentro de **una sola transacción**; si
+/// una línea o un chunk falla se hace rollback completo (SPEC-0212). Pensado
+/// para lotes mayores que la memoria: el archivo no se carga entero.
+///
+/// `out_ids` es opcional (puede ser nulo). Si se pide, acumula los ids en
+/// memoria y se escribe un array JSON; el buffer debe caber o se devuelve
+/// [`RC_BUFFER_TOO_SMALL`] después de confirmar.
+///
+/// Args:
+///     handle: Handle vivo devuelto por [`ruscadb_open`].
+///     table: Tabla destino.
+///     path: Ruta UTF-8 del archivo JSONL (un registro por línea).
+///     out_ids: Buffer destino del array de ids (o nulo).
+///     buf_len: Capacidad de `out_ids`.
+///     chunk_rows: Filas por chunk (0 = 1024).
+///
+/// Returns:
+///     [`RC_OK`] si todo el archivo se confirmó, o un código de error.
+#[unsafe(no_mangle)]
+pub extern "C" fn ruscadb_insert_batch_jsonl(
+    handle: *mut RuscadbHandle,
+    table: *const c_char,
+    path: *const c_char,
+    out_ids: *mut c_char,
+    buf_len: usize,
+    chunk_rows: usize,
+) -> c_int {
+    guard_ffi(|| {
+        if table.is_null() || path.is_null() {
+            set_last_error("ruscadb_insert_batch_jsonl: puntero nulo (table/path)");
+            return RC_NULL_POINTER;
+        }
+        let table_name = unsafe { CStr::from_ptr(table) }
+            .to_string_lossy()
+            .into_owned();
+        let path_text = unsafe { CStr::from_ptr(path) }
+            .to_string_lossy()
+            .into_owned();
+        let file = match std::fs::File::open(&path_text) {
+            Ok(file) => file,
+            Err(error) => {
+                set_last_error(&format!("ruscadb_insert_batch_jsonl: {error}"));
+                return RC_DOMAIN_ERROR;
+            }
+        };
+        let requested_chunk = if chunk_rows == 0 { 1024 } else { chunk_rows };
+        let collect_ids = !out_ids.is_null();
+        resolve(with_handle(handle, |reference| {
+            let mut db = lock_handle(reference);
+            // Acota el chunk al presupuesto (estimación conservadora 256 B/fila).
+            let chunk_size = match db.memory_budget() {
+                Some(limit) => requested_chunk.min((limit / 256).max(1)),
+                None => requested_chunk,
+            };
+            let nested_tx = db.active_tx().is_some();
+            if !nested_tx {
+                db.begin();
+            }
+            let mut reader = BufReader::new(file);
+            let mut line = String::new();
+            let mut chunk: Vec<ruscadb::Record> = Vec::with_capacity(chunk_size);
+            let mut ids: Vec<String> = Vec::new();
+            let mut line_number = 0usize;
+            let mut failure: Option<String> = None;
+            loop {
+                line.clear();
+                match reader.read_line(&mut line) {
+                    Ok(0) => break,
+                    Ok(_) => {}
+                    Err(error) => {
+                        failure = Some(format!("lectura: {error}"));
+                        break;
+                    }
+                }
+                line_number += 1;
+                let trimmed = line.trim();
+                if trimmed.is_empty() {
+                    continue;
+                }
+                let parsed: serde_json::Value = match serde_json::from_str(trimmed) {
+                    Ok(value) => value,
+                    Err(error) => {
+                        failure = Some(format!("linea {line_number}: json invalido: {error}"));
+                        break;
+                    }
+                };
+                match record_from_json(&parsed) {
+                    Ok(record) => chunk.push(record),
+                    Err(reason) => {
+                        failure = Some(format!("linea {line_number}: {reason}"));
+                        break;
+                    }
+                }
+                if chunk.len() >= chunk_size {
+                    match db.insert_many(&table_name, std::mem::take(&mut chunk)) {
+                        Ok(inserted) => {
+                            if collect_ids {
+                                ids.extend(inserted.iter().map(ToString::to_string));
+                            }
+                        }
+                        Err(error) => {
+                            failure = Some(format!("chunk en linea {line_number}: {error}"));
+                            break;
+                        }
+                    }
+                    chunk.reserve(chunk_size);
+                }
+            }
+            if failure.is_none() && !chunk.is_empty() {
+                match db.insert_many(&table_name, std::mem::take(&mut chunk)) {
+                    Ok(inserted) => {
+                        if collect_ids {
+                            ids.extend(inserted.iter().map(ToString::to_string));
+                        }
+                    }
+                    Err(error) => failure = Some(format!("chunk final: {error}")),
+                }
+            }
+            if let Some(reason) = failure {
+                match db.rollback() {
+                    Ok(()) => set_last_error(&format!("ruscadb_insert_batch_jsonl: {reason}")),
+                    Err(rollback) => set_last_error(&format!(
+                        "ruscadb_insert_batch_jsonl: {reason}; rollback falló: {rollback}"
+                    )),
+                }
+                return RC_DOMAIN_ERROR;
+            }
+            if !nested_tx {
+                match db.commit() {
+                    Ok(_) => {}
+                    Err(error) => {
+                        let _ = db.rollback();
+                        set_last_error(&format!("ruscadb_insert_batch_jsonl: commit: {error}"));
+                        return RC_DOMAIN_ERROR;
+                    }
+                }
+            }
+            if out_ids.is_null() {
+                return RC_OK;
+            }
+            let json = match serde_json::to_string(&ids) {
+                Ok(json) => json,
+                Err(error) => {
+                    set_last_error(&format!(
+                        "ruscadb_insert_batch_jsonl: no se serializan ids: {error}"
+                    ));
+                    return RC_DOMAIN_ERROR;
+                }
+            };
+            write_string_out(&json, out_ids, buf_len)
         }))
     })
 }

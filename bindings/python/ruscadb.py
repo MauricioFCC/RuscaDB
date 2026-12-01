@@ -155,6 +155,27 @@ def load_library(path: str | os.PathLike[str] | None = None) -> ctypes.CDLL:
     library.ruscadb_execute_prepared.restype = c_int
     library.ruscadb_prepare_free.argtypes = [c_void_p, c_uint64]
     library.ruscadb_prepare_free.restype = c_int
+    library.ruscadb_search_quantized.argtypes = [
+        c_void_p,
+        c_char_p,
+        POINTER(ctypes.c_float),
+        c_size_t,
+        c_size_t,
+        c_char_p,
+        c_size_t,
+    ]
+    library.ruscadb_search_quantized.restype = c_int
+    library.ruscadb_search_filtered.argtypes = [
+        c_void_p,
+        c_char_p,
+        POINTER(ctypes.c_float),
+        c_size_t,
+        c_size_t,
+        c_char_p,
+        c_char_p,
+        c_size_t,
+    ]
+    library.ruscadb_search_filtered.restype = c_int
     library.ruscadb_create_table.argtypes = [c_void_p, c_char_p, c_char_p]
     library.ruscadb_create_table.restype = c_int
     library.ruscadb_insert_record.argtypes = [c_void_p, c_char_p, c_char_p]
@@ -433,6 +454,52 @@ class Connection:
         self.close()
 
 
+def search_quantized(
+    handle: c_void_p, table: str, query: list[float], top_k: int = 5
+) -> str:
+    """KNN cuantizado (ANN + rescore) y devuelve el JSON de aciertos."""
+    vector = (ctypes.c_float * len(query))(*query)
+    buffer = ctypes.create_string_buffer(1 << 16)
+    _check(
+        _lib().ruscadb_search_quantized(
+            handle,
+            table.encode("utf-8"),
+            vector,
+            c_size_t(len(query)),
+            c_size_t(top_k),
+            buffer,
+            c_size_t(len(buffer)),
+        )
+    )
+    return buffer.value.decode("utf-8", errors="replace")
+
+
+def search_filtered(
+    handle: c_void_p,
+    table: str,
+    query: list[float],
+    top_k: int,
+    allowed: list[str],
+) -> str:
+    """KNN filtrado ACORN restringido a los ids permitidos."""
+    vector = (ctypes.c_float * len(query))(*query)
+    allowed_json = json.dumps(allowed).encode("utf-8")
+    buffer = ctypes.create_string_buffer(1 << 16)
+    _check(
+        _lib().ruscadb_search_filtered(
+            handle,
+            table.encode("utf-8"),
+            vector,
+            c_size_t(len(query)),
+            c_size_t(top_k),
+            allowed_json,
+            buffer,
+            c_size_t(len(buffer)),
+        )
+    )
+    return buffer.value.decode("utf-8", errors="replace")
+
+
 def create_table(handle: c_void_p, name: str, columns: list[dict[str, str]]) -> None:
     """Crea una tabla con columnas ``{"name","type"}``."""
     payload = json.dumps(columns, separators=(",", ":")).encode("utf-8")
@@ -486,6 +553,8 @@ __all__ = [
     "prepare_free",
     "PreparedStatement",
     "Connection",
+    "search_quantized",
+    "search_filtered",
     "create_table",
     "insert_record",
 ]

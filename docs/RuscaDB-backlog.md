@@ -94,8 +94,8 @@ Informe de madurez: `docs/RuscaDB-maturity.md`. Research:
 
 ## Criterio de aceptación de este cierre
 
-- **207 specs**: 207 `implemented` (0 `proposed`);
-  `cargo xtask audit` en 0 ACs sin test y **694 ACs trazados**.
+- **208 specs**: 208 `implemented` (0 `proposed`);
+  `cargo xtask audit` en 0 ACs sin test y **703 ACs trazados**.
 - Cada fase conserva ACs, complejidad y tests SQL; todas las specs
   implementadas tienen gates verdes y tests activos (sin scaffolds `#[ignore]`).
 - Lo no aplicado sigue aquí con motivo (auditoría externa PQC, KMS/HSM,
@@ -115,10 +115,11 @@ quede solo en los research docs:
 | Plan cache / correlacionadas / laterales | Plan cache implementado (SPEC-0203); correlacionadas/laterales pendientes | Alto | siguiente ola de query |
 | ANALYZE en RQL | Implementado (SPEC-0206) | Bajo | stats refrescables desde SQL |
 | Release/instalación | Implementado (SPEC-0208): validador offline, fallback git, docs `--dry-run` | Bajo | crear tag `v*` para publicar |
+| Checklist de release | Implementado (SPEC-0213): checklist, benchmarks y gate offline; tag/push operativos | Bajo | cierre de release |
 | DROP INDEX / DROP TABLE | Implementados en RQL (SPEC-0205/0207/0209); reclamación de páginas y CASCADE pendientes | Medio | siguiente ola de schema |
 | Streaming / cursores con estado | Streaming simple implementado (SPEC-0210); cursores reanudables y streaming de JOIN/agregados/ORDER BY pendientes | Medio | resultados mayores que el presupuesto de memoria |
-| Prepared statements en C-ABI | Implementado (SPEC-0211): prepare/execute_prepared/free + LRU 128 y params tipados | Medio | paridad engine↔drivers |
-| Escritura por lotes / transacciones | Implementado (SPEC-0212): `begin` + `insert_batch` + un commit/fsync y un build CSR por lote | Alto | inserciones masivas |
+| Prepared statements en C-ABI | Implementado (SPEC-0211): prepare/execute_prepared/free + LRU 128, params tipados y wrappers Python/Node | Medio | paridad engine↔drivers (WASM stateless, fuera) |
+| Escritura por lotes / transacciones | Implementado (SPEC-0212): `begin` + `insert_batch` + JSONL spill + Arrow + HNSW `insert_batch`; un commit/build por lote | Alto | inserciones masivas |
 | JOIN de 3+ tablas y no-equi | Diferida | Alto | demanda real; hoy 2 tablas + igualdad |
 | Servidor pgwire TCP | Diferida | Alto | adapter de servidor (fuera del core embebido) |
 | TLS/auth en `metrics-http` | Implementado (SPEC-0202) | Medio | Bearer + rustls con fail-closed |

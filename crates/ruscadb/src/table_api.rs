@@ -462,6 +462,37 @@ impl Database {
         Ok(rows)
     }
 
+    /// Ejecuta una sentencia ya parseada (AST reutilizado por prepared, SPEC-0211).
+    ///
+    /// Aplica un snapshot nuevo, el tope `max_result_rows` y las métricas/audit
+    /// del camino `execute`, pero evita volver a parsear el SQL.
+    ///
+    /// Args:
+    ///     statement: AST con los parámetros ya sustituidos.
+    ///     query: Texto original (para auditoría).
+    ///
+    /// Returns:
+    ///     Filas visibles (o `{"affected": N}` para DML).
+    ///
+    /// Errors:
+    ///     Los del executor (`TableNotFound`, `ColumnNotFound`, `TypeMismatch`).
+    pub(crate) fn execute_statement_prepared(
+        &mut self,
+        statement: Statement,
+        query: &str,
+    ) -> Result<Vec<Row>, RuscaError> {
+        let started = std::time::Instant::now();
+        let snapshot = self.snapshot();
+        let mut rows = self.execute_statement(statement, &snapshot)?;
+        if let Some(limit) = self.max_result_rows {
+            rows.truncate(limit);
+        }
+        let nanos = started.elapsed().as_nanos() as u64;
+        self.note_execution(rows.len(), nanos);
+        self.note_audit("execute_prepared", query);
+        Ok(rows)
+    }
+
     /// Ejecuta un `SELECT` simple en streaming, sin materializar el resultado.
     ///
     /// Recorre el heap fila a fila aplicando visibilidad MVCC, `WHERE`,

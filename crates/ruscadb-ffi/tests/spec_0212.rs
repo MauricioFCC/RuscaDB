@@ -8,16 +8,17 @@
 #![allow(clippy::expect_used)]
 
 use std::ffi::{CString, c_char};
+use std::io::Write;
 use std::time::{Duration, Instant};
 
 use ruscadb::{
     ColumnDef, ColumnType, Database, DbConfig, EdgeSet, Embedding, EmbeddingMeta, Metric, Record,
-    RecordId, RecordMeta, ScalarMap, ScalarValue,
+    RecordId, RecordMeta, RuscaError, ScalarMap, ScalarValue,
 };
 use ruscadb_ffi::{
     RC_DOMAIN_ERROR, RC_OK, RuscadbHandle, ruscadb_begin, ruscadb_close, ruscadb_commit,
-    ruscadb_create_table, ruscadb_execute, ruscadb_insert_batch, ruscadb_insert_record,
-    ruscadb_open,
+    ruscadb_create_table, ruscadb_execute, ruscadb_insert_batch, ruscadb_insert_batch_jsonl,
+    ruscadb_insert_record, ruscadb_open,
 };
 
 /// CString sin NUL interno.
@@ -342,4 +343,146 @@ fn test_ac_0212_06_batch_atomicity() {
     assert_eq!(ruscadb_commit(handle), RC_OK);
     assert_eq!(count_rows(handle, "t"), 1);
     assert_eq!(ruscadb_close(handle), RC_OK);
+}
+
+/// AC-0212-10 — JSONL en streaming con memoria acotada y rollback atómico.
+#[test] // @spec AC-0212-10
+fn test_ac_0212_10_jsonl_spill() {
+    let dir = tempfile::tempdir().expect("dir");
+    let path = dir.path().join("spill.db");
+    let handle = open_handle(&path);
+    create_kv_table(handle, "t");
+
+    let jsonl = dir.path().join("batch.jsonl");
+    let mut file = std::fs::File::create(&jsonl).expect("jsonl");
+    for index in 0..500 {
+        writeln!(file, r#"{{"scalars":{{"k":{index},"name":"n{index}"}}}}"#).expect("linea");
+    }
+    drop(file);
+
+    let table = c("t");
+    let file_path = c(jsonl.to_str().expect("ruta utf8"));
+    let mut ids = vec![0u8; 1 << 20];
+    let rc = ruscadb_insert_batch_jsonl(
+        handle,
+        table.as_ptr(),
+        file_path.as_ptr(),
+        ids.as_mut_ptr() as *mut c_char,
+        ids.len(),
+        64,
+    );
+    assert_eq!(rc, RC_OK);
+    let end = ids.iter().position(|byte| *byte == 0).unwrap_or(ids.len());
+    let ids_json: serde_json::Value = serde_json::from_slice(&ids[..end]).expect("ids json");
+    assert_eq!(ids_json.as_array().expect("array").len(), 500);
+    assert_eq!(count_rows(handle, "t"), 500);
+
+    // Un archivo con una línea inválida no deja filas parciales.
+    let bad = dir.path().join("bad.jsonl");
+    let mut file = std::fs::File::create(&bad).expect("bad");
+    writeln!(file, r#"{{"scalars":{{"k":1,"name":"ok"}}}}"#).expect("linea");
+    writeln!(file, r#"{{"scalars":{{"k":"no-int","name":"bad"}}}}"#).expect("linea");
+    drop(file);
+    let bad_path = c(bad.to_str().expect("ruta utf8"));
+    let rc = ruscadb_insert_batch_jsonl(
+        handle,
+        table.as_ptr(),
+        bad_path.as_ptr(),
+        std::ptr::null_mut(),
+        0,
+        1,
+    );
+    assert_eq!(rc, RC_DOMAIN_ERROR);
+    assert_eq!(count_rows(handle, "t"), 500, "sin filas parciales");
+    assert_eq!(ruscadb_close(handle), RC_OK);
+}
+
+/// AC-0212-12 — el staging de un lote respeta `max_memory_bytes`.
+#[test] // @spec AC-0212-12
+fn test_ac_0212_12_memory_budget() {
+    let dir = tempfile::tempdir().expect("dir");
+    let path = dir.path().join("budget.db");
+    let mut config = DbConfig::new(&path, 64);
+    config.max_memory_bytes = Some(512);
+    let mut db = Database::open(config).expect("open");
+    db.create_table(
+        "t",
+        vec![
+            ColumnDef {
+                name: "k".to_string(),
+                col_type: ColumnType::Int,
+            },
+            ColumnDef {
+                name: "name".to_string(),
+                col_type: ColumnType::Text,
+            },
+        ],
+    )
+    .expect("create");
+    let records: Vec<Record> = (0..100)
+        .map(|index| record(index, &"x".repeat(200)))
+        .collect();
+    match db.insert_many("t", records) {
+        Err(RuscaError::ResourceLimit { resource, .. }) => {
+            assert_eq!(resource, "batch_staging");
+        }
+        other => panic!("se esperaba ResourceLimit: {other:?}"),
+    }
+    assert_eq!(
+        db.execute("SELECT * FROM t").expect("select").len(),
+        0,
+        "nada se insertó"
+    );
+}
+
+/// AC-0212-11 — el camino de lote usa el build HNSW por lote y sigue buscando.
+#[test] // @spec AC-0212-11
+fn test_ac_0212_11_bulk_vector_search() {
+    let dir = tempfile::tempdir().expect("dir");
+    let path = dir.path().join("bulk-vector.db");
+    let mut db = Database::open(DbConfig::new(&path, 64)).expect("open");
+    db.create_table(
+        "docs",
+        vec![
+            ColumnDef {
+                name: "id".to_string(),
+                col_type: ColumnType::Int,
+            },
+            ColumnDef {
+                name: "name".to_string(),
+                col_type: ColumnType::Text,
+            },
+        ],
+    )
+    .expect("create");
+    let records: Vec<Record> = (0..100)
+        .map(|index| Record {
+            id: RecordId::new(),
+            scalars: ScalarMap::from([
+                ("id".to_string(), ScalarValue::Int(index)),
+                ("name".to_string(), ScalarValue::Text(format!("d{index}"))),
+            ]),
+            doc: None,
+            edges: EdgeSet::default(),
+            vector: Some(
+                Embedding::new(
+                    vec![index as f32, (index % 3) as f32, 1.0],
+                    EmbeddingMeta {
+                        model_id: "test".to_string(),
+                        dim: 3,
+                        metric: Metric::L2,
+                    },
+                )
+                .expect("embedding"),
+            ),
+            blob: None,
+            meta: RecordMeta::default(),
+        })
+        .collect();
+    db.insert_many("docs", records).expect("insert_many");
+    assert_eq!(db.index_build_count("docs"), 1, "un build por lote");
+    let rows = db
+        .execute("SELECT * FROM docs KNN embedding <|5|> [0.0, 0.0, 1.0]")
+        .expect("knn");
+    assert_eq!(rows.len(), 5);
 }

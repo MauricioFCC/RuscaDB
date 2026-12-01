@@ -53,6 +53,14 @@ set RUSCADB_FFI_LIB=C:\ruta\a\ruscadb_ffi.dll   # Windows
 export RUSCADB_FFI_LIB=/ruta/a/libruscadb_ffi.so # Linux/macOS
 ```
 
+### KNN cuantizado y filtrado (Python)
+
+```python
+with ruscadb.Connection("mi.db") as conn:
+    print(ruscadb.search_quantized(conn.handle, "docs", [0.1, 0.2, 0.3], 5))
+    print(ruscadb.search_filtered(conn.handle, "docs", [0.1, 0.2, 0.3], 5, ids))
+```
+
 ## Node.js (koffi)
 
 Instala la única dependencia del wrapper:
@@ -76,6 +84,14 @@ console.log(ruscadb.readPage(reopened, 3)[0]); // 42
 ruscadb.close(reopened);
 ```
 
+### Prepared statements (Node)
+
+```js
+const stmt = ruscadb.prepare(handle, "SELECT * FROM t WHERE id = $1");
+console.log(ruscadb.executePrepared(handle, stmt, [{ type: "int", value: 42 }]));
+ruscadb.prepareFree(handle, stmt);
+```
+
 ## Contrato del C-ABI
 
 | Función | Firma resumida |
@@ -86,6 +102,13 @@ ruscadb.close(reopened);
 | `ruscadb_commit` | `(handle) -> c_int` |
 | `ruscadb_close` | `(handle) -> c_int` |
 | `ruscadb_last_error` | `(out_buf, buf_len) -> usize` |
+| `ruscadb_begin` | `(handle) -> c_int` |
+| `ruscadb_insert_batch` | `(handle, table, records_json, out_ids, buf_len) -> c_int` |
+| `ruscadb_insert_batch_jsonl` | `(handle, table, path, out_ids, buf_len, chunk_rows) -> c_int` |
+| `ruscadb_prepare` | `(handle, sql, out_stmt) -> c_int` |
+| `ruscadb_execute_prepared` | `(handle, stmt, params_json, out_buf, buf_len) -> c_int` |
+| `ruscadb_prepare_free` | `(handle, stmt) -> c_int` |
+| `ruscadb_capabilities` | `(out_buf, buf_len) -> usize` |
 
 Códigos de retorno: `0=OK`, `1=puntero nulo`, `2=handle inválido`,
 `3=error de dominio/E-S`, `4=panic capturado`.

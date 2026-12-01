@@ -143,6 +143,22 @@ function loadSymbols(explicitPath) {
       'char *',
       'size_t',
     ]),
+    prepare: library.func('ruscadb_prepare', 'int', [
+      koffi.pointer('void'),
+      'str',
+      koffi.out(koffi.pointer('uint64')),
+    ]),
+    executePrepared: library.func('ruscadb_execute_prepared', 'int', [
+      koffi.pointer('void'),
+      'uint64',
+      'str',
+      'char *',
+      'size_t',
+    ]),
+    prepareFree: library.func('ruscadb_prepare_free', 'int', [
+      koffi.pointer('void'),
+      'uint64',
+    ]),
     lastError: library.func('ruscadb_last_error', 'size_t', ['char *', 'size_t']),
   };
 }
@@ -284,6 +300,55 @@ function buildApi(symbols) {
     insertRecord(handle, table, record) {
       check(symbols.insertRecord(handle, table, JSON.stringify(record)));
     },
+
+    /**
+     * Prepara una consulta y devuelve su id opaco.
+     *
+     * @param {object} handle Handle devuelto por `open`.
+     * @param {string} sql Consulta con marcadores `?` o `$1..$n`.
+     * @returns {number} Id del statement en el cache del handle.
+     */
+    prepare(handle, sql) {
+      const out = [0];
+      check(symbols.prepare(handle, sql, out));
+      return Number(out[0]);
+    },
+
+    /**
+     * Ejecuta un statement preparado con parámetros tipados.
+     *
+     * @param {object} handle Handle devuelto por `open`.
+     * @param {number} stmt Id de `prepare`.
+     * @param {Array} params Valores o `{type,value}`.
+     * @returns {string} JSON de filas.
+     */
+    executePrepared(handle, stmt, params = []) {
+      const payload = JSON.stringify(params);
+      let size = 1 << 16;
+      for (;;) {
+        const buffer = Buffer.alloc(size);
+        const code = symbols.executePrepared(handle, stmt, payload, buffer, buffer.length);
+        if (code === RC_OK) {
+          const end = buffer.indexOf(0);
+          return buffer.toString('utf8', 0, end < 0 ? buffer.length : end);
+        }
+        if (code === RC_BUFFER_TOO_SMALL) {
+          size *= 2;
+          continue;
+        }
+        check(code);
+      }
+    },
+
+    /**
+     * Libera un statement preparado.
+     *
+     * @param {object} handle Handle devuelto por `open`.
+     * @param {number} stmt Id de `prepare`.
+     */
+    prepareFree(handle, stmt) {
+      check(symbols.prepareFree(handle, stmt));
+    },
   };
 }
 
@@ -344,6 +409,9 @@ const api = {
   execute: (handle, sql) => load().execute(handle, sql),
   createTable: (handle, name, columns) => load().createTable(handle, name, columns),
   insertRecord: (handle, table, record) => load().insertRecord(handle, table, record),
+  prepare: (handle, sql) => load().prepare(handle, sql),
+  executePrepared: (handle, stmt, params) => load().executePrepared(handle, stmt, params),
+  prepareFree: (handle, stmt) => load().prepareFree(handle, stmt),
 };
 
 module.exports = api;

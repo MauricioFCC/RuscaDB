@@ -16,6 +16,7 @@
 | Entender el diseño y el historial de olas | [`RuscaDB-roadmap.md`](RuscaDB-roadmap.md) |
 | Revisar madurez por área y gaps | [`RuscaDB-maturity.md`](RuscaDB-maturity.md) · [`RuscaDB-gap-register.md`](RuscaDB-gap-register.md) |
 | Contribuir: gates, tests y convenciones | [`../AGENTS.md`](../AGENTS.md) · [`verification.md`](verification.md) |
+| Preparar un release y ver benchmarks | [`release-checklist.md`](release-checklist.md) · [`release-benchmarks.md`](release-benchmarks.md) |
 | Ver el estado de cada spec y sus ACs | [`specs-index.md`](specs-index.md) · [`../specs/`](../specs/) |
 | Identidad, naming y dominio | [`RuscaDB-naming.md`](RuscaDB-naming.md) |
 | Mutantes supervivientes conocidos | [`mutation-survivors.md`](mutation-survivors.md) |

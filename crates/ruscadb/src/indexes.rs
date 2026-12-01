@@ -677,6 +677,69 @@ impl TableIndexes {
         Ok(())
     }
 
+    /// Indexa un lote de registros: un `insert_batch` HNSW y un pase de grafo/texto.
+    ///
+    /// A diferencia de llamar [`Self::index_record`] por fila, reserva la
+    /// capacidad del HNSW una sola vez y agrupa la construcción (SPEC-0212).
+    /// Los vectores se validan antes de insertar para no dejar el índice a
+    /// medias si una dimensión no cuadra.
+    ///
+    /// Args:
+    ///     records: Registros ya validados del lote.
+    ///     table: Definición de la tabla (columnas `TEXT`).
+    ///
+    /// Returns:
+    ///     `Ok(())` tras indexar el lote.
+    ///
+    /// Errors:
+    ///     [`RuscaError::DimensionMismatch`] si un vector rompe la dimensión.
+    pub(crate) fn index_records_bulk(
+        &mut self,
+        records: &[Record],
+        table: &TableDef,
+    ) -> Result<(), RuscaError> {
+        let embeddings: Vec<(&Record, &ruscadb_core::Embedding)> = records
+            .iter()
+            .filter_map(|record| record.vector.as_ref().map(|embedding| (record, embedding)))
+            .collect();
+        if !embeddings.is_empty() {
+            let dim = self
+                .vector
+                .index
+                .as_ref()
+                .map_or(embeddings[0].1.values.len(), HnswIndex::dim);
+            for (_, embedding) in &embeddings {
+                if embedding.values.len() != dim {
+                    return Err(RuscaError::DimensionMismatch {
+                        expected: dim,
+                        actual: embedding.values.len(),
+                    });
+                }
+            }
+            if self.vector.index.is_none() {
+                let params = HnswParams::new(embeddings[0].1.meta.metric);
+                self.vector.index = Some(HnswIndex::new(params, dim)?);
+                self.vector.metric = Some(embeddings[0].1.meta.metric);
+            }
+            let vectors: Vec<Vec<f32>> = embeddings
+                .iter()
+                .map(|(_, embedding)| embedding.values.clone())
+                .collect();
+            if let Some(index) = self.vector.index.as_mut() {
+                index.insert_batch(&vectors)?;
+            }
+            for (record, _) in &embeddings {
+                self.vector.ids.push(record.id);
+            }
+            self.vector.vectors.extend(vectors);
+        }
+        for record in records {
+            self.index_graph(record);
+            self.index_text(record, table);
+        }
+        Ok(())
+    }
+
     /// Añade las aristas salientes del registro al grafo (sin compilar).
     fn index_graph(&mut self, record: &Record) {
         for edge in &record.edges.out {

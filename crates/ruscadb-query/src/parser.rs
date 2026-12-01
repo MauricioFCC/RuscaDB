@@ -756,6 +756,11 @@ impl Parser {
             Some(Token::Int(value)) => Expr::Int(value),
             Some(Token::Float(value)) => Expr::Float(value),
             Some(Token::Text(value)) => Expr::Text(value),
+            Some(Token::Variable(name))
+                if !name.is_empty() && name.chars().all(|ch| ch.is_ascii_digit()) =>
+            {
+                Expr::Column(format!("${name}"))
+            }
             _ => {
                 return Err(self.error(format!(
                     "{EXPECTED_PREFIX}un literal (entero, flotante o texto)"

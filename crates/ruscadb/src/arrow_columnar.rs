@@ -1,7 +1,7 @@
 //! Engine columnar Arrow (SPEC-0124): almacenamiento columnar con Apache Arrow.
 
 #[cfg(feature = "arrow-columnar")]
-use arrow::array::{ArrayRef, Float64Array, Int64Array, StringArray};
+use arrow::array::{Array, ArrayRef, BooleanArray, Float64Array, Int64Array, StringArray};
 #[cfg(feature = "arrow-columnar")]
 use arrow::datatypes::{DataType, Field, Schema};
 #[cfg(feature = "arrow-columnar")]
@@ -147,6 +147,121 @@ impl ArrowColumnarTable {
 }
 
 #[cfg(feature = "arrow-columnar")]
+#[cfg(feature = "arrow-columnar")]
+use crate::catalog::{Catalog, ColumnDef, ColumnType};
+#[cfg(feature = "arrow-columnar")]
+use crate::database::Database;
+#[cfg(feature = "arrow-columnar")]
+use ruscadb_core::{EdgeSet, Record, RecordId, RecordMeta, RuscaError, ScalarMap, ScalarValue};
+
+#[cfg(feature = "arrow-columnar")]
+impl Database {
+    /// Inserta un `RecordBatch` de Arrow en una tabla relacional.
+    ///
+    /// Mapea las columnas del batch al esquema de la tabla por nombre y tipo
+    /// (`Int64`, `Float64`, `Utf8`, `Boolean`), reutiliza
+    /// [`Database::insert_many`] (un commit y un build por lote) y conserva
+    /// `NULL` de Arrow como `ScalarValue::Null`.
+    ///
+    /// Args:
+    ///     table: Tabla destino.
+    ///     batch: Lote Arrow con una columna por columna de la tabla.
+    ///
+    /// Returns:
+    ///     Los `RecordId` insertados, en orden de fila.
+    ///
+    /// Errors:
+    ///     [`RuscaError::TableNotFound`] si la tabla no existe;
+    ///     [`RuscaError::ColumnNotFound`] si falta una columna del esquema;
+    ///     [`RuscaError::TypeMismatch`] si el tipo Arrow no encaja.
+    pub fn insert_arrow_batch(
+        &mut self,
+        table: &str,
+        batch: &RecordBatch,
+    ) -> Result<Vec<RecordId>, RuscaError> {
+        let catalog = Catalog::load(self)?;
+        let definition = catalog.get(table)?.clone();
+        if let Some(limit) = self.memory_budget() {
+            let estimated = batch
+                .num_rows()
+                .saturating_mul(definition.columns.len().max(1))
+                .saturating_mul(64);
+            if estimated > limit {
+                return Err(RuscaError::ResourceLimit {
+                    resource: "arrow_batch_staging".to_string(),
+                    limit: limit as u64,
+                    actual: estimated as u64,
+                });
+            }
+        }
+        let schema = batch.schema();
+        let mut records = Vec::with_capacity(batch.num_rows());
+        for row in 0..batch.num_rows() {
+            let mut scalars = ScalarMap::default();
+            for column in &definition.columns {
+                let index =
+                    schema
+                        .index_of(&column.name)
+                        .map_err(|_| RuscaError::ColumnNotFound {
+                            column: column.name.clone(),
+                        })?;
+                let value = arrow_value(batch.column(index), row, column)?;
+                scalars.insert(column.name.clone(), value);
+            }
+            records.push(Record {
+                id: RecordId::new(),
+                scalars,
+                doc: None,
+                edges: EdgeSet::default(),
+                vector: None,
+                blob: None,
+                meta: RecordMeta::default(),
+            });
+        }
+        self.insert_many(table, records)
+    }
+}
+
+/// Convierte una celda Arrow al `ScalarValue` del esquema relacional.
+#[cfg(feature = "arrow-columnar")]
+fn arrow_value(
+    array: &ArrayRef,
+    row: usize,
+    column: &ColumnDef,
+) -> Result<ScalarValue, RuscaError> {
+    if array.is_null(row) {
+        return Ok(ScalarValue::Null);
+    }
+    let mismatch = || RuscaError::TypeMismatch {
+        message: format!(
+            "columna '{}' (Arrow) no encaja con el tipo relacional {:?}",
+            column.name, column.col_type
+        ),
+    };
+    match column.col_type {
+        ColumnType::Int => array
+            .as_any()
+            .downcast_ref::<Int64Array>()
+            .map(|values| ScalarValue::Int(values.value(row)))
+            .ok_or_else(mismatch),
+        ColumnType::Float => array
+            .as_any()
+            .downcast_ref::<Float64Array>()
+            .map(|values| ScalarValue::Float(values.value(row)))
+            .ok_or_else(mismatch),
+        ColumnType::Text => array
+            .as_any()
+            .downcast_ref::<StringArray>()
+            .map(|values| ScalarValue::Text(values.value(row).to_string()))
+            .ok_or_else(mismatch),
+        ColumnType::Bool => array
+            .as_any()
+            .downcast_ref::<BooleanArray>()
+            .map(|values| ScalarValue::Bool(values.value(row)))
+            .ok_or_else(mismatch),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

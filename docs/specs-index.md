@@ -212,3 +212,4 @@
 | SPEC-0210 | `result_streaming` | implemented | real | `result_streaming.md` |
 | SPEC-0211 | `prepared_statements_ffi` | implemented | real | `prepared_statements_ffi.md` |
 | SPEC-0212 | `bulk_write_path` | implemented | real | `bulk_write_path.md` |
+| SPEC-0213 | `release_checklist` | implemented | real | `release_checklist.md` |

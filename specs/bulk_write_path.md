@@ -25,11 +25,18 @@ fr:
   - { id: FR-0212-03, desc: "mantenimiento de indices diferido a commit: un solo bulk-build por lote, no por fila" }
   - { id: FR-0212-04, desc: "group commit del WAL: un fsync por transaccion, no por sentencia" }
   - { id: FR-0212-05, desc: "parser de vectores acepta notacion cientifica (1e-05) y rechaza con error tipado lo demas" }
+  - { id: FR-0212-06, desc: "HNSW expone insert_batch y el lote lo usa cuando hay vectores (un build por lote)" }
+  - { id: FR-0212-07, desc: "ingesta de RecordBatch de Apache Arrow mapeada al esquema relacional (Int64/Float64/Utf8/Bool + NULL)" }
+  - { id: FR-0212-08, desc: "ingesta JSONL en streaming por chunks con memoria O(chunk) y rollback atomico" }
+  - { id: FR-0212-09, desc: "staging de lote acotado por max_memory_bytes (ResourceLimit accionable)" }
 nf:
   - { id: NF-0212-01, desc: "t(2N)/t(N) <= 2.5 en insercion por lotes (linealidad)" }
   - { id: NF-0212-02, desc: "10 000 filas de 64 dimensiones en <= 5 s en hardware de referencia" }
   - { id: NF-0212-03, desc: "durabilidad intacta: replay del WAL reconstruye el lote completo tras crash" }
   - { id: NF-0212-04, desc: "0 regresiones en lectura: mismas filas que insert unitario" }
+  - { id: NF-0212-05, desc: "HNSW insert_batch conserva ids y resultados de busqueda; O(n log n) esperado sin reallocaciones repetidas" }
+  - { id: NF-0212-06, desc: "JSONL no carga el archivo completo: memoria O(chunk_rows) + una linea" }
+  - { id: NF-0212-07, desc: "lote inline acotado a 64 MiB por defecto o max_memory_bytes; el exceso remite a JSONL" }
 acceptance_criteria:
   - id: AC-0212-01
     given: una tabla vacia y 2 000 filas
@@ -61,8 +68,40 @@ acceptance_criteria:
     when: se ejecuta ruscadb_insert_batch
     then: la transaccion aborta completa (atomicidad) y devuelve RC_DOMAIN_ERROR
     test: test_ac_0212_06_batch_atomicity
+  - id: AC-0212-07
+    given: un RecordBatch de Arrow con Int64/Utf8/Float64 y un NULL
+    when: se ingesta en una tabla relacional
+    then: las filas y el NULL se preservan y quedan legibles
+    test: test_ac_0212_07_arrow_ingest
+  - id: AC-0212-08
+    given: un RecordBatch sin una columna del esquema o con tipo incompatible
+    when: se ingesta
+    then: devuelve ColumnNotFound o TypeMismatch sin insertar nada
+    test: test_ac_0212_08_arrow_type_errors
+  - id: AC-0212-09
+    given: N vectores insertados con insert_batch y uno a uno
+    when: se comparan los resultados de busqueda
+    then: ids, cardinalidad y vecinos coinciden
+    test: test_ac_0212_09_insert_batch_equivalence
+  - id: AC-0212-10
+    given: un archivo JSONL de 500 filas y otro con una linea invalida
+    when: se ingesta en streaming con chunk_rows=64
+    then: el bueno inserta 500; el malo hace rollback y no deja filas parciales
+    test: test_ac_0212_10_jsonl_spill
+  - id: AC-0212-11
+    given: una tabla vacia y 100 registros con vector
+    when: se insertan con insert_many
+    then: el HNSW se construye una vez por lote y KNN devuelve k filas
+    test: test_ac_0212_11_bulk_vector_search
+  - id: AC-0212-12
+    given: una base con max_memory_bytes pequeno y un lote grande
+    when: se ejecuta insert_many
+    then: devuelve ResourceLimit batch_staging y no inserta filas
+    test: test_ac_0212_12_memory_budget
 exit_criteria:
   - cargo test -p ruscadb-ffi --test spec_0212 --all-features
+  - cargo test -p ruscadb --test arrow_ingest --all-features
+  - cargo test -p ruscadb-vector --all-features
   - cargo test -p ruscadb-storage --all-features
   - cargo clippy --workspace --all-targets --all-features -- -D warnings
   - cargo xtask trace
@@ -132,8 +171,11 @@ afirmación.
   todas las filas antes de escribir (atomicidad) y hace un `finalize()` CSR.
 - `Database::index_build_count` verifica AC-0212-04 (1 build por lote).
 - El lexer acepta exponentes `1e-05`/`1E+20` en vectores KNN.
-- Tests `spec_0212` (6 ACs) y wrapper Python con `prepare`/`execute_prepared`.
-- Node/WASM quedan fuera de este corte (ver research trail).
+- Tests `spec_0212` (11 ACs) y wrapper Python con `prepare`/`execute_prepared`.
+- Extensión 2026-11-30: `HnswIndex::insert_batch` + camino bulk en
+  `insert_many`; `insert_arrow_batch` (RecordBatch); `ruscadb_insert_batch_jsonl`
+  con chunks y rollback (memoria O(chunk)). Arrow IPC/Flight y HNSW paralelo
+  quedan como siguiente ola.
 
 ## Riesgos
 
@@ -141,4 +183,5 @@ afirmación.
 - El bulk-build puede duplicar memoria del índice: cota explícita y fallback a
   build incremental si el lote excede el presupuesto.
 - La atomicidad exige staging de filas: se valida contra un presupuesto de
-  memoria (NF-0212-03) antes de aceptar el lote.
+  memoria (`max_memory_bytes`, `ResourceLimit batch_staging`) y el lote inline
+  se acota; para más volumen se usa JSONL (NF-0212-06).

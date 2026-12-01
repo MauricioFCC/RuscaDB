@@ -109,7 +109,11 @@ extendido (RQL)**.
 - Operaciones de conjuntos: `UNION [ALL]`, `INTERSECT`, `EXCEPT` (SPEC-0164).
 - Prepared statements: `prepare`/`execute_prepared` y `RuscaError::code()`
   (SPEC-0184), expuestos en el C-ABI como `ruscadb_prepare`,
-  `ruscadb_execute_prepared` y `ruscadb_prepare_free` (SPEC-0211).
+  `ruscadb_execute_prepared` y `ruscadb_prepare_free` (SPEC-0211); wrappers
+  Python y Node.
+- Ingesta masiva: `insert_many`, `insert_arrow_batch` (RecordBatch de Arrow) y
+  `ruscadb_insert_batch_jsonl` con chunks para archivos mayores que la memoria
+  (SPEC-0212).
 - `KNN ... USING AUTO|QUANTIZED|FILTERED|EXACT` (SPEC-0181) y equivalentes en la
   C-ABI (`ruscadb_search_quantized`, `ruscadb_search_filtered`).
 - HNSW index.
@@ -129,6 +133,9 @@ extendido (RQL)**.
 - `DbConfig::blob_path` abre el blob store CAS.
 - `put_blob`/`get_blob` roundtrip exacto (dedup por contenido SHA-256).
 - `gc_blobs` purga huérfanos con barrier R7.
+- Los blobs viven fuera del buffer pool; `get_range(hash, range)` permite
+  streaming por rangos sin cargar el blob completo (el tamaño lo limitan el
+  sistema de archivos/almacenamiento, no una página de 4 KiB).
 
 ### 2.11 Time-series
 
@@ -138,6 +145,10 @@ extendido (RQL)**.
 ### 2.12 Escritura por lotes
 
 - `insert_many` confirma N registros con un único commit.
+- `max_memory_bytes` acota el staging por lote (`ResourceLimit batch_staging`);
+  el C-ABI rechaza lotes inline > 64 MiB y remite a `ruscadb_insert_batch_jsonl`.
+- JSONL se procesa por chunks (memoria O(chunk)); `RecordBatch` de Arrow y
+  HNSW `insert_batch` reutilizan el camino de lote.
 
 ### 2.13 Borrado lógico MVCC + GC
 

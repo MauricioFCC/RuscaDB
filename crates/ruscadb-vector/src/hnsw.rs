@@ -216,6 +216,52 @@ impl HnswIndex {
         self.insert_impl(vector)
     }
 
+    /// Inserta un lote de vectores reservando capacidad una sola vez.
+    ///
+    /// No cambia la complejidad asintótica de HNSW (cada inserción sigue siendo
+    /// O(log n) esperada), pero elimina las reubicaciones repetidas de `nodes`
+    /// y expone una unidad de construcción por lote (SPEC-0212).
+    ///
+    /// Args:
+    ///     vectors: Vectores de dimensión `dim`.
+    ///
+    /// Returns:
+    ///     Ids de nodo asignados, en el orden de entrada.
+    ///
+    /// Errors:
+    ///     [`RuscaError::DimensionMismatch`] si algún vector no coincide;
+    ///     [`RuscaError::ResourceLimit`] si el budget de RAM no admite el lote.
+    pub fn insert_batch(&mut self, vectors: &[Vec<f32>]) -> Result<Vec<usize>, RuscaError> {
+        if vectors.is_empty() {
+            return Ok(Vec::new());
+        }
+        for vector in vectors {
+            if vector.len() != self.dim {
+                return Err(RuscaError::DimensionMismatch {
+                    expected: self.dim,
+                    actual: vector.len(),
+                });
+            }
+        }
+        if let Some(budget) = self.params.memory_budget_bytes {
+            let projected =
+                estimate_footprint(self.nodes.len() + vectors.len(), self.params.m, self.dim);
+            if projected > budget {
+                return Err(RuscaError::ResourceLimit {
+                    resource: "hnsw_ram".to_string(),
+                    limit: budget,
+                    actual: projected,
+                });
+            }
+        }
+        self.nodes.reserve(vectors.len());
+        let mut ids = Vec::with_capacity(vectors.len());
+        for vector in vectors {
+            ids.push(self.insert_impl(vector)?);
+        }
+        Ok(ids)
+    }
+
     /// Busca los `k` vecinos más cercanos.
     ///
     /// Args:
@@ -686,5 +732,25 @@ mod recall_tests {
         let index = build_index(&vectors, Metric::L2);
         let zero_k = index.search(&vectors[0], 0, EF_SEARCH).expect("zero k");
         assert!(zero_k.is_empty());
+    }
+
+    /// AC-0212-09 — `insert_batch` produce el mismo índice que inserts uno a uno.
+    #[test]
+    // @spec AC-0212-09
+    fn test_ac_0212_09_insert_batch_equivalence() {
+        let vectors = lcg_vectors(128, DIM, CORPUS_SEED);
+        let mut batched = HnswIndex::new(HnswParams::new(Metric::L2), DIM).expect("new");
+        let ids = batched.insert_batch(&vectors).expect("batch");
+        assert_eq!(ids, (0..vectors.len()).collect::<Vec<_>>());
+        let individual = build_index(&vectors, Metric::L2);
+        assert_eq!(batched.len(), individual.len());
+        for query in vectors.iter().take(5) {
+            let left = batched.search(query, K, EF_SEARCH).expect("batch search");
+            let right = individual.search(query, K, EF_SEARCH).expect("individual");
+            assert_eq!(
+                left.iter().map(|(id, _)| *id).collect::<Vec<_>>(),
+                right.iter().map(|(id, _)| *id).collect::<Vec<_>>()
+            );
+        }
     }
 }

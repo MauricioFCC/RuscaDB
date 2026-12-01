@@ -10,7 +10,7 @@
 //! Este módulo también aloja la verificación de [`Database::rollback`], que
 //! aborta la transacción activa y descarta las páginas sucias del buffer pool.
 
-use ruscadb_core::{Record, RecordId, RuscaError};
+use ruscadb_core::{Record, RecordId, RuscaError, ScalarValue};
 
 use crate::catalog::Catalog;
 use crate::database::Database;
@@ -60,10 +60,21 @@ impl Database {
         // Además aplica los gates de ingesta (SPEC-0064) y la allowlist
         // (SPEC-0032/0070) por registro.
         let mut validated = Vec::new();
+        let mut staged_bytes = 0usize;
         for mut record in records {
             self.enforce_ingestion_gates(table, &record)?;
             apply_registry(self, &mut record)?;
             record.scalars = validate_scalars(&definition, table, record.scalars)?;
+            staged_bytes = staged_bytes.saturating_add(estimated_record_bytes(&record));
+            if let Some(limit) = self.memory_budget()
+                && staged_bytes > limit
+            {
+                return Err(RuscaError::ResourceLimit {
+                    resource: "batch_staging".to_string(),
+                    limit: limit as u64,
+                    actual: staged_bytes as u64,
+                });
+            }
             validated.push(record);
         }
         if validated.is_empty() {
@@ -75,22 +86,20 @@ impl Database {
             None => (self.txn.begin(), true),
         };
         let mut ids = Vec::with_capacity(validated.len());
-        for mut record in validated {
+        for record in &mut validated {
             record.meta.created_tx = tx;
             record.meta.lsn = self.wal.next_lsn();
+        }
+        for record in &validated {
             let id = record.id;
-            let locator = heap_insert(self, &mut catalog, table, &record)?;
+            let locator = heap_insert(self, &mut catalog, table, record)?;
             self.primary_insert(table, id, locator)?;
-            maintain_index(self, &mut catalog, table, &record, locator)?;
-            self.indexes
-                .entry(table.to_string())
-                .or_default()
-                .index_record(&record, &definition)?;
+            maintain_index(self, &mut catalog, table, record, locator)?;
             ids.push(id);
         }
-        if let Some(entry) = self.indexes.get_mut(table) {
-            entry.finalize();
-        }
+        let entry = self.indexes.entry(table.to_string()).or_default();
+        entry.index_records_bulk(&validated, &definition)?;
+        entry.finalize();
         self.save_catalog(&mut catalog)?;
         if is_auto_commit {
             self.txn.commit(tx)?;
@@ -99,6 +108,38 @@ impl Database {
         self.invalidate_semantic_cache();
         Ok(ids)
     }
+}
+
+/// Estimación conservadora del espacio de staging de un registro (SPEC-0212).
+///
+/// Args:
+///     record: Registro ya validado.
+///
+/// Returns:
+///     Bytes aproximados de escalares, vector, aristas y documento.
+fn estimated_record_bytes(record: &Record) -> usize {
+    let scalars: usize = record
+        .scalars
+        .iter()
+        .map(|(name, value)| {
+            name.len()
+                + match value {
+                    ScalarValue::Text(text) => text.len(),
+                    ScalarValue::Bytes(bytes) => bytes.len(),
+                    _ => 16,
+                }
+        })
+        .sum();
+    let vector = record
+        .vector
+        .as_ref()
+        .map_or(0, |embedding| embedding.values.len() * 4);
+    let edges = (record.edges.out.len() + record.edges.incoming.len()) * 24;
+    let doc = record
+        .doc
+        .as_ref()
+        .map_or(0, |document| document.to_string().len());
+    64 + scalars + vector + edges + doc
 }
 
 #[cfg(test)]

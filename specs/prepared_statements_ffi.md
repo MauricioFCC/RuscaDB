@@ -22,7 +22,8 @@ fr:
   - { id: FR-0211-01, desc: "ruscadb_prepare(handle, sql, out_stmt: *mut u64) -> c_int: valida y devuelve id estable" }
   - { id: FR-0211-02, desc: "ruscadb_execute_prepared(handle, stmt_id, params_json, out_buf, buf_len) -> c_int con params tipados" }
   - { id: FR-0211-03, desc: "ruscadb_prepare_free(handle, stmt_id) libera el statement del cache del handle" }
-  - { id: FR-0211-04, desc: "ruscadb_capabilities() reporta los 3 simbolos; drivers py/node/wasm exponen prepare/execute" }
+  - { id: FR-0211-04, desc: "ruscadb_capabilities() reporta los simbolos; drivers py/node exponen prepare/execute (WASM no tiene handle de motor, fuera de alcance)" }
+  - { id: FR-0211-05, desc: "SELECT/DML simples con $n o ? reutilizan el AST parseado (sin re-parsear por bind)" }
 nf:
   - { id: NF-0211-01, desc: "catch_unwind en la frontera: ningun panic cruza el ABI" }
   - { id: NF-0211-02, desc: "tabla de statements por handle con generacion (anti use-after-free) y cota LRU 128" }
@@ -36,7 +37,7 @@ acceptance_criteria:
   - id: AC-0211-02
     given: el mismo statement preparado una vez
     when: se ejecuta dos veces con params distintos (42 y 7)
-    then: los resultados difieren y el mismo stmt_id sigue valido (sin re-preparar el handle)
+    then: el AST se parsea una vez y se reutiliza; los resultados difieren
     test: test_ac_0211_02_plan_reuse
   - id: AC-0211-03
     given: un param de texto "1 OR 1=1"
@@ -68,6 +69,11 @@ acceptance_criteria:
     when: conn.prepare(sql) + stmt.execute(42)
     then: devuelve la misma fila que la API Rust (paridad observable)
     test: test_ac_0211_08_python_binding_parity
+  - id: AC-0211-09
+    given: el wrapper Node
+    when: se inspeccionan sus simbolos y metodos
+    then: expone prepare/executePrepared/prepareFree sobre el C-ABI
+    test: test_ac_0211_09_node_binding_parity
 exit_criteria:
   - cargo test -p ruscadb-ffi --test spec_0211 --all-features
   - cargo test -p ruscadb-py --all-features
@@ -141,14 +147,17 @@ Trazabilidad: `test_ac_0211_<nn>_*`; `cargo xtask trace` los enlaza con los AC.
   tipados `{"type":...}` o escalares JSON; `catch_unwind` en la frontera.
 - Wrapper Python: `prepare`, `execute_prepared`, `prepare_free`,
   `PreparedStatement` y `Connection`.
-- Tests `spec_0211` (8 ACs), incluida inyección como valor y ciclo de vida.
+- Tests `spec_0211` (9 ACs), incluida inyección como valor y ciclo de vida.
+- Extensión 2026-11-30: wrapper Node con `prepare`/`executePrepared`/
+  `prepareFree` (verificado contra la DLL); `SELECT`/DML simples con `$n` o `?`
+  reutilizan el AST (`PreparedHandle::ast_reused`); WASM no se implementa: el
+  módulo es stateless y no tiene handle de motor.
 
 ## Riesgos
 
-- **Reutilización de AST**: el binding fija el texto y renderiza literales
-  escapados; el `plan_cache` sigue indexado por SQL renderizado, así que dos
-  valores distintos pueden re-planificar. El contrato AC-0211-02 verifica el
-  ciclo de vida del statement y el bind, no un contador de parseos.
+- **Cobertura del AST**: `SELECT`/`INSERT`/`UPDATE`/`DELETE` simples con
+  `$n` o `?`; joins, agregados, subconsultas, `ON CONFLICT` y cláusulas no-Expr
+  caen al render de literales escapados.
 - **Doble formato de parámetros**: si el binding usa JSON y el motor usa
   `ParamValue`, el mapeo debe ser total (incluido `null` y float). Cubierto por
   AC-0211-08.

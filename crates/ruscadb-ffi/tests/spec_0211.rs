@@ -195,13 +195,32 @@ fn test_ac_0211_07_capabilities_parity() {
         "ruscadb_prepare",
         "ruscadb_execute_prepared",
         "ruscadb_prepare_free",
+        "ruscadb_search_quantized",
+        "ruscadb_search_filtered",
+        "ruscadb_version",
     ] {
         assert!(json.contains(symbol), "{json}");
     }
     assert!(json.contains("\"prepared\":true"), "{json}");
 }
 
-/// AC-0211-08 — el wrapper Python expone prepare/execute con parámetros.
+/// AC-0211-09 — el wrapper Node expone prepared statements.
+#[test] // @spec AC-0211-09
+fn test_ac_0211_09_node_binding_parity() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join("..");
+    let wrapper = std::fs::read_to_string(root.join("bindings").join("node").join("ruscadb.js"))
+        .expect("wrapper Node");
+    for needle in [
+        "ruscadb_prepare",
+        "ruscadb_execute_prepared",
+        "ruscadb_prepare_free",
+        "prepare(handle, sql)",
+        "executePrepared(handle, stmt",
+        "prepareFree(handle, stmt)",
+    ] {
+        assert!(wrapper.contains(needle), "wrapper Node sin '{needle}'");
+    }
+}
 #[test] // @spec AC-0211-08
 fn test_ac_0211_08_python_binding_parity() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join("..");

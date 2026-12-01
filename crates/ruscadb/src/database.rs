@@ -56,7 +56,7 @@ pub struct DbConfig {
     /// Timeout de query en ms (reservado; se aplica en el planner en una fase
     /// posterior, SPEC-0189).
     pub query_timeout_ms: Option<u64>,
-    /// Presupuesto de memoria en bytes (reservado, SPEC-0189).
+    /// Presupuesto de memoria en bytes para staging de lotes (SPEC-0212).
     pub max_memory_bytes: Option<usize>,
 }
 
@@ -137,6 +137,8 @@ pub struct Database {
     pub(crate) rows_returned: u64,
     /// Tope de filas por query (SPEC-0189).
     pub(crate) max_result_rows: Option<usize>,
+    /// Presupuesto de memoria para lotes (SPEC-0212).
+    pub(crate) max_memory_bytes: Option<usize>,
     /// Timeout de query en ms (SPEC-0189).
     pub(crate) query_timeout_ms: Option<u64>,
     /// Overlay WAL en modo cifrado (SPEC-0106): `page_id -> (lsn, offset)`.
@@ -342,6 +344,7 @@ impl Database {
             query_count: 0,
             rows_returned: 0,
             max_result_rows: config.max_result_rows,
+            max_memory_bytes: config.max_memory_bytes,
             query_timeout_ms: config.query_timeout_ms,
             wal_overlay: HashMap::new(),
             blobs,
@@ -814,6 +817,14 @@ impl Database {
     ///     El `TxId` activo o `None`.
     pub fn active_tx(&self) -> Option<TxId> {
         self.active_tx
+    }
+
+    /// Presupuesto de memoria para operaciones por lotes (SPEC-0212).
+    ///
+    /// Returns:
+    ///     El límite configurado, o `None` si no hay cota explícita.
+    pub fn memory_budget(&self) -> Option<usize> {
+        self.max_memory_bytes
     }
 
     /// Ruta del fichero WAL asociado a la base (SPEC-0062).

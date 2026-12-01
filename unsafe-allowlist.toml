@@ -19,8 +19,9 @@ ruscadb-wal = 0
 # +12 (ciclo 37): SPEC-0211/0212 añade 6 símbolos `#[unsafe(no_mangle)]`
 # (begin, insert_batch, prepare, execute_prepared, prepare_free, capabilities)
 # y bloques `unsafe` con `// SAFETY:` (out_stmt, capabilities y punteros de la
-# frontera). El resto del presupuesto es histórico.
-ruscadb-ffi = 105
+# frontera). +3 (extensión): `insert_batch_jsonl` (atributo + CStr table/path).
+# El resto del presupuesto es histórico.
+ruscadb-ffi = 108
 ruscadb-py = 0
 ruscadb-node = 0
 ruscadb = 0
