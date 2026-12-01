@@ -89,10 +89,10 @@ jobs:
             os: windows-latest
             cross: "true"
           - target: x86_64-apple-darwin
-            os: macos-13
+            os: macos-15-intel
             cross: "false"
           - target: aarch64-apple-darwin
-            os: macos-latest
+            os: macos-15-intel
             cross: "false"
     steps:
       - uses: actions/checkout@v7
