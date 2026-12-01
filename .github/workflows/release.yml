@@ -104,6 +104,8 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: ${{ matrix.target }}
+      - name: Instalar target Rust
+        run: rustup target add "${{ matrix.target }}"
       - uses: Swatinem/rust-cache@v2
         with:
           key: "release-${{ matrix.target }}"
