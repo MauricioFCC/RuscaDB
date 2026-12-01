@@ -492,12 +492,12 @@ el parseo de T1/T2/T3.
 ## Última verificación de cierre (2026-11-30)
 
 ```text
-cargo test --workspace --all-features -j 4   229 suites, 1310 tests, 0 fallos
+cargo test --workspace --all-features -j 4   229 suites, 1311 tests, 0 fallos
 cargo clippy --workspace --all-targets --all-features -- -D warnings   OK
 cargo fmt --all -- --check                    OK
 cargo xtask audit                             0 ACs sin test, 0 todo!/unimplemented!
 cargo xtask check-specs                       208 specs (208 impl, 0 accepted, 0 proposed)
-cargo xtask trace                             706 AC
+cargo xtask trace                             707 AC
 cargo xtask contract                          OK
 cargo xtask check-architecture / check-unsafe OK
 python scripts/check_ci_config.py             OK (incluye conformance ubuntu+windows)

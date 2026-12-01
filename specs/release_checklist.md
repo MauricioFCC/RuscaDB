@@ -17,6 +17,7 @@ fr:
   - { id: FR-0213-01, desc: "checklist de release con version, gates, ABI, bindings, benchmarks, assets y pasos operativos" }
   - { id: FR-0213-02, desc: "gate offline que valida version/changelog, checklist, workflow, instaladores, simbolos, wrappers y docs" }
   - { id: FR-0213-03, desc: "benchmarks de release publicados (recall@5/p50) y comandos de reproduccion" }
+  - { id: FR-0213-04, desc: "SBOM CycloneDX generado desde Cargo.lock y adjunto al release" }
 nf:
   - { id: NF-0213-01, desc: "gate O(ficheros) sin red ni compilacion; exit 0/1/2" }
   - { id: NF-0213-02, desc: "los pasos operativos (tag/push/publicacion) se declaran, no se simulan" }
@@ -31,6 +32,11 @@ acceptance_criteria:
     when: se ejecuta el validador con --root
     then: devuelve exit 1 y lista las incidencias sin tocar red
     test: test_ac_0213_02_release_checklist_detects_gaps
+  - id: AC-0213-03
+    given: metadata de Cargo con paquetes y licencias
+    when: se ejecuta scripts/generate_sbom.py
+    then: produce un CycloneDX 1.5 con componentes y version
+    test: test_ac_0213_03_sbom_generator
 exit_criteria:
   - cargo test -p xtask --test release_checklist
   - python scripts/check_release_checklist.py --dry-run
@@ -62,6 +68,8 @@ inconsistencias antes de crear el tag `v*`.
    docs de búsqueda, MCP, blobs y benchmarks.
 3. `docs/release-benchmarks.md`: recall@5/p50 de exact/binary/quantized/filtered
    y comando de reproducción.
+4. `scripts/generate_sbom.py`: CycloneDX 1.5 desde `cargo metadata`; el
+   workflow lo publica como `ruscadb-sbom-cyclonedx.json`.
 
 ## Complejidad
 

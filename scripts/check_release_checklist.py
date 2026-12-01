@@ -155,6 +155,11 @@ def check(root: pathlib.Path) -> list[str]:
     assets = root / "scripts" / "check_release_assets.py"
     if not assets.exists():
         issues.append("falta scripts/check_release_assets.py")
+    sbom_script = root / "scripts" / "generate_sbom.py"
+    if not sbom_script.exists():
+        issues.append("falta scripts/generate_sbom.py")
+    elif "generate_sbom.py" not in workflow:
+        issues.append("release.yml no usa scripts/generate_sbom.py")
     return issues
 
 

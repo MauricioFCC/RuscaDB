@@ -46,7 +46,8 @@
 - [ ] `release.yml` construye los 8 targets (`x86_64/aarch64` × Linux
   gnu/musl, Windows MSVC, macOS).
 - [ ] Cada target publica `ruscadb-<target>.tar.gz` + `.sha256`.
-- [ ] SBOM CycloneDX adjunto.
+- [ ] SBOM CycloneDX adjunto (`scripts/generate_sbom.py` →
+  `ruscadb-sbom-cyclonedx.json`).
 - [ ] Instaladores resuelven `releases/latest` y tienen fallback
   `cargo install --git ... --package ruscadb-cli --locked`.
 - [ ] `python scripts/check_release_assets.py --dry-run` OK.

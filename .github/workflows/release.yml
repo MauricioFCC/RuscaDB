@@ -52,18 +52,14 @@ jobs:
           python scripts/check_ci_config.py
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
-      - name: Install cargo-cyclonedx
-        uses: taiki-e/install-action@v2
-        with:
-          tool: cargo-cyclonedx
       - name: SBOM (CycloneDX)
-        run: cargo cyclonedx --format json --all
+        run: python scripts/generate_sbom.py --output sbom/ruscadb-sbom-cyclonedx.json
       - name: Upload SBOM
         uses: actions/upload-artifact@v6
         with:
           name: sbom-cyclonedx
-          path: "**/bom.json"
-          if-no-files-found: warn
+          path: sbom/ruscadb-sbom-cyclonedx.json
+          if-no-files-found: error
           retention-days: 90
 
   binaries:
@@ -157,9 +153,7 @@ jobs:
       - name: Publish SBOM as release asset
         run: |
           set -euo pipefail
-          sbom="$(find sbom -name bom.json -print -quit)"
-          [ -n "$sbom" ]
-          cp "$sbom" dist/ruscadb-sbom-cyclonedx.json
+          cp sbom/ruscadb-sbom-cyclonedx.json dist/ruscadb-sbom-cyclonedx.json
       - name: Checksums consolidados
         working-directory: dist
         run: |

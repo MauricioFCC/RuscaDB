@@ -35,6 +35,9 @@ proyecto se adhiere a [Semantic Versioning](https://semver.org/lang/es/).
 
 ### Added
 
+- **Ciclo 41 (2026-12-01)**: SBOM CycloneDX determinista desde `cargo metadata`
+  (`scripts/generate_sbom.py`) y publicación como asset del release; gate y
+  tests de release actualizados.
 - **Ciclo 40 (2026-12-01)**: reclamación de páginas en `drop_index`/`drop_table`
   (heap e índices a la free-list persistida) y `create_table` reutiliza la
   free-list; ingesta Arrow IPC stream/file atómica (`insert_arrow_ipc`);

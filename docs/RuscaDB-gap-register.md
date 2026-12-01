@@ -204,8 +204,8 @@ soportado), **HNSW paralelo/NN-descent**. El endpoint Prometheus ya está en
 - `cargo fmt --all -- --check`: OK.
 - `cargo clippy --workspace --all-targets --all-features -- -D warnings`: OK.
 - `cargo test --workspace --all-features -j 4`: ultimo run completo 229 suites,
-  1310 tests, 0 fallos.
-- `cargo xtask trace`: 706 AC trazados.
+  1311 tests, 0 fallos.
+- `cargo xtask trace`: 707 AC trazados.
 - `cargo xtask contract`: OK.
 - `cargo xtask check-architecture`: 0 ciclos, 0 aristas prohibidas.
 - `cargo xtask check-unsafe`: OK (presupuesto 93).
@@ -224,7 +224,7 @@ soportado), **HNSW paralelo/NN-descent**. El endpoint Prometheus ya está en
 
 Estado 2026-11-30: **208 specs `implemented`, 208 `real`, 0 `stub`,
 0 `placeholder`**, 0 codigo sin implementar (audit: 0
-`todo!`/`unimplemented!`, 706 ACs trazados).
+`todo!`/`unimplemented!`, 707 ACs trazados).
 
 - **RQL frontier cableado**: `SPEC-0162` (tablas derivadas), `SPEC-0163`
   (CTE y `WITH RECURSIVE`), `SPEC-0165` (ventanas `OVER`) y `SPEC-0161`
