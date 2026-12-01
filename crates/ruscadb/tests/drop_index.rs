@@ -51,6 +51,20 @@ fn test_ac_0205_01_drop_index_falls_back() {
     );
 }
 
+/// AC-0205-03 — drop_index devuelve sus páginas a la free-list persistida.
+#[test] // @spec AC-0205-03
+fn test_ac_0205_03_drop_index_reclaims_pages() {
+    let dir = tempfile::tempdir().expect("dir");
+    let mut db = open(dir.path());
+    db.create_index("t", "k").expect("create");
+    let before = db.free_page_count();
+    db.drop_index("t", "k").expect("drop");
+    assert!(
+        db.free_page_count() > before,
+        "el índice debe liberar sus páginas"
+    );
+}
+
 /// AC-0205-02 — tras recrear el índice los datos siguen intactos y el planner
 /// vuelve a usarlo (la caché de planes se invalida por la época).
 #[test] // @spec AC-0205-02

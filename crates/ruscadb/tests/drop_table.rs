@@ -67,3 +67,29 @@ fn test_ac_0207_02_recreate_table_is_clean() {
         .join("\n");
     assert!(plan.contains("FullScan(t)"), "{plan}");
 }
+
+/// AC-0207-03 — drop_table libera heap+índices y create_table reutiliza páginas.
+#[test] // @spec AC-0207-03
+fn test_ac_0207_03_drop_table_reclaims_pages() {
+    let dir = tempfile::tempdir().expect("dir");
+    let mut db = open(dir.path());
+    let before = db.free_page_count();
+    db.drop_table("t").expect("drop");
+    let after_drop = db.free_page_count();
+    assert!(
+        after_drop > before,
+        "drop_table debe devolver heap e índices a la free-list"
+    );
+    db.create_table(
+        "t",
+        vec![ColumnDef {
+            name: "k".to_string(),
+            col_type: ColumnType::Int,
+        }],
+    )
+    .expect("recreate");
+    assert!(
+        db.free_page_count() < after_drop,
+        "create_table debe reutilizar una página libre"
+    );
+}

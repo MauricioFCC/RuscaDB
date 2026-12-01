@@ -18,6 +18,7 @@ use ruscadb_query::{
     Cte, Expr, RecordRef, RelateConflict, Select, SetOpKind, Statement, parse_script,
     parse_statement,
 };
+use ruscadb_storage::PageId;
 use ruscadb_txn::Snapshot;
 
 use crate::catalog::{Catalog, ColumnDef, ColumnType, TableDef};
@@ -69,8 +70,13 @@ impl Database {
         self.mark_mutated();
         validate_schema(name, &columns)?;
         let mut catalog = Catalog::load(self)?;
-        catalog.register_table(name, columns)?;
-        let heap_start = catalog.get(name)?.heap_start;
+        if catalog.contains(name) {
+            return Err(RuscaError::InvalidConfig(format!(
+                "la tabla '{name}' ya existe en el catálogo (elige otro nombre)"
+            )));
+        }
+        let heap_start = self.allocate_page(&mut catalog);
+        catalog.register_table_at(name, columns, heap_start)?;
         self.write_page(&blank_slotted_page(heap_start))?;
         if self.active_tx.is_some() {
             catalog.save_pages(self)?;
@@ -296,8 +302,22 @@ impl Database {
         self.require_write("drop_index")?;
         self.mark_mutated();
         let mut catalog = Catalog::load(self)?;
+        let index_pages = catalog
+            .get(table)
+            .ok()
+            .and_then(|definition| {
+                definition
+                    .indexes
+                    .iter()
+                    .find(|index| index.column == column)
+                    .map(|index| index.pages.clone())
+            })
+            .unwrap_or_default();
         let removed = catalog.remove_index(table, column)?;
         if removed {
+            for raw in index_pages {
+                self.release_page(PageId(raw));
+            }
             if self.active_tx.is_some() {
                 catalog.save_pages(self)?;
             } else {
@@ -322,8 +342,25 @@ impl Database {
         self.require_write("drop_table")?;
         self.mark_mutated();
         let mut catalog = Catalog::load(self)?;
+        let table_pages = catalog
+            .get(table)
+            .ok()
+            .map(|definition| {
+                let mut pages = definition.pages.clone();
+                pages.extend(
+                    definition
+                        .indexes
+                        .iter()
+                        .flat_map(|index| index.pages.clone()),
+                );
+                pages
+            })
+            .unwrap_or_default();
         let removed = catalog.remove_table(table)?;
         if removed {
+            for raw in table_pages {
+                self.release_page(PageId(raw));
+            }
             if self.active_tx.is_some() {
                 catalog.save_pages(self)?;
             } else {

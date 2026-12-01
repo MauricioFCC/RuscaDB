@@ -305,17 +305,36 @@ impl Catalog {
     ///
     /// Errors:
     ///     [`RuscaError::InvalidConfig`] si la tabla ya existe.
+    #[cfg(test)]
     pub(crate) fn register_table(
         &mut self,
         name: &str,
         columns: Vec<ColumnDef>,
+    ) -> Result<(), RuscaError> {
+        let heap_start = self.alloc_page();
+        self.register_table_at(name, columns, heap_start)
+    }
+
+    /// Registra una tabla usando una página de heap ya reservada.
+    ///
+    /// Args:
+    ///     name: Nombre de la tabla.
+    ///     columns: Esquema validado.
+    ///     heap_start: Página reservada (free-list o bump).
+    ///
+    /// Errors:
+    ///     [`RuscaError::InvalidConfig`] si la tabla ya existe.
+    pub(crate) fn register_table_at(
+        &mut self,
+        name: &str,
+        columns: Vec<ColumnDef>,
+        heap_start: PageId,
     ) -> Result<(), RuscaError> {
         if self.tables.contains_key(name) {
             return Err(RuscaError::InvalidConfig(format!(
                 "la tabla '{name}' ya existe en el catálogo (elige otro nombre)"
             )));
         }
-        let heap_start = self.alloc_page();
         self.tables.insert(
             name.to_string(),
             TableDef {
@@ -334,7 +353,8 @@ impl Catalog {
 impl Catalog {
     /// Elimina el índice de una columna; `true` si existía (SPEC-0205).
     ///
-    /// Las páginas del índice quedan no referenciadas (asignador *bump*).
+    /// Las páginas del índice quedan no referenciadas aquí; el llamador las
+    /// devuelve a la free-list (SPEC-0205, reclamación de páginas).
     pub fn remove_index(&mut self, table: &str, column: &str) -> Result<bool, RuscaError> {
         let definition = self.get_mut(table)?;
         let before = definition.indexes.len();
@@ -344,7 +364,8 @@ impl Catalog {
 
     /// Elimina una tabla del catálogo; `true` si existía (SPEC-0207).
     ///
-    /// Las páginas (heap e índices) quedan no referenciadas (asignador *bump*).
+    /// Las páginas (heap e índices) quedan no referenciadas aquí; el llamador
+    /// las devuelve a la free-list (SPEC-0207, reclamación de páginas).
     pub fn remove_table(&mut self, table: &str) -> Result<bool, RuscaError> {
         Ok(self.tables.remove(table).is_some())
     }

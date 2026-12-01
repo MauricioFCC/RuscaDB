@@ -125,7 +125,8 @@ existentes (page manager, HNSW, planner, TS, columnar).
   SPEC-0211); el modulo WASM es stateless y no tiene handle de motor.
 - Arrow IPC/Flight y HNSW paralelo/NN-descent (la ingesta `RecordBatch` y el
   `insert_batch` secuencial ya existen, SPEC-0212).
-- Reclamacion de paginas tras `DROP INDEX`/`DROP TABLE` (asignador bump).
+- ~~Reclamacion de paginas tras `DROP INDEX`/`DROP TABLE`~~: **cerrado**
+  (free-list persistida; `create_table` reutiliza).
 
 ## 6. Mutation testing (modulos nuevos)
 
@@ -191,8 +192,7 @@ Detalle, fuentes y plan de desbloqueo: `docs/research/frontier-2026-10-29.md`
 
 Quedan adapters externos de §7 (Lance, pgwire TCP, KMS/HSM, OTLP HTTP, S3
 real, ONNX runtime), el **spill de hash join**, los **cursores reanudables y
-streaming de JOIN/agregados/ORDER BY**, la **reclamacion de paginas tras
-DROP**, **AST parametrizado completo** para prepared (SELECT/DML simples ya
+streaming de JOIN/agregados/ORDER BY**, **AST parametrizado completo** para prepared (SELECT/DML simples ya
 reutilizan AST; joins/agregados/subconsultas pendientes), **WASM prepared**
 (requiere handle/motor en WASM), **Arrow IPC/Flight** y
 **HNSW paralelo/NN-descent**. El endpoint Prometheus ya está en
@@ -204,8 +204,8 @@ reutilizan AST; joins/agregados/subconsultas pendientes), **WASM prepared**
 - `cargo fmt --all -- --check`: OK.
 - `cargo clippy --workspace --all-targets --all-features -- -D warnings`: OK.
 - `cargo test --workspace --all-features -j 4`: ultimo run completo 229 suites,
-  1307 tests, 0 fallos.
-- `cargo xtask trace`: 703 AC trazados.
+  1309 tests, 0 fallos.
+- `cargo xtask trace`: 705 AC trazados.
 - `cargo xtask contract`: OK.
 - `cargo xtask check-architecture`: 0 ciclos, 0 aristas prohibidas.
 - `cargo xtask check-unsafe`: OK (presupuesto 93).
@@ -224,7 +224,7 @@ reutilizan AST; joins/agregados/subconsultas pendientes), **WASM prepared**
 
 Estado 2026-11-30: **208 specs `implemented`, 208 `real`, 0 `stub`,
 0 `placeholder`**, 0 codigo sin implementar (audit: 0
-`todo!`/`unimplemented!`, 703 ACs trazados).
+`todo!`/`unimplemented!`, 705 ACs trazados).
 
 - **RQL frontier cableado**: `SPEC-0162` (tablas derivadas), `SPEC-0163`
   (CTE y `WITH RECURSIVE`), `SPEC-0165` (ventanas `OVER`) y `SPEC-0161`
