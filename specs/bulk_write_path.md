@@ -29,6 +29,7 @@ fr:
   - { id: FR-0212-07, desc: "ingesta de RecordBatch de Apache Arrow mapeada al esquema relacional (Int64/Float64/Utf8/Bool + NULL)" }
   - { id: FR-0212-08, desc: "ingesta JSONL en streaming por chunks con memoria O(chunk) y rollback atomico" }
   - { id: FR-0212-09, desc: "staging de lote acotado por max_memory_bytes (ResourceLimit accionable)" }
+  - { id: FR-0212-10, desc: "ingesta Arrow IPC (stream/file) atomica por lotes" }
 nf:
   - { id: NF-0212-01, desc: "t(2N)/t(N) <= 2.5 en insercion por lotes (linealidad)" }
   - { id: NF-0212-02, desc: "10 000 filas de 64 dimensiones en <= 5 s en hardware de referencia" }
@@ -98,6 +99,11 @@ acceptance_criteria:
     when: se ejecuta insert_many
     then: devuelve ResourceLimit batch_staging y no inserta filas
     test: test_ac_0212_12_memory_budget
+  - id: AC-0212-13
+    given: un stream IPC de Arrow con dos filas
+    when: se ingesta con insert_arrow_ipc
+    then: inserta ambas en una transaccion (rollback ante error)
+    test: test_ac_0212_13_arrow_ipc_stream
 exit_criteria:
   - cargo test -p ruscadb-ffi --test spec_0212 --all-features
   - cargo test -p ruscadb --test arrow_ingest --all-features

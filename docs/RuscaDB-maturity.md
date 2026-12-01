@@ -15,7 +15,7 @@
 | Specs | **204**, todas `implemented` |
 | ACs | **676** (46 specs con 1 AC; 68 con ≤2) |
 | Madurez declarada | **208 `real`**, 0 sin `maturity` |
-| Suite completa | **229 suites / 1309 tests / 0 fallos** (`-j 4`) |
+| Suite completa | **229 suites / 1310 tests / 0 fallos** (`-j 4`) |
 | Benchmarks | **3 micro** + tests deterministas de recall, grafos y SQL |
 | Bindings | py/node conformance con hash común + CI; wasm **14 tests** |
 | Mutación | nightly `cargo mutants --workspace` en 8 shards; gate MS ≥ 85 % (local: `gc` 85.3 %, `segmented_wal` 85.7 %) |
@@ -40,7 +40,7 @@ auditoría externa PQC/Jepsen y datasets ANN-Benchmarks/LDBC completos).
 | Bindings | **L1** | py/node wrappers finos, 0 tests unitarios; wasm 14 tests; scripts de conformance py/node con hash común + CI | cobertura unitaria de wrappers | SPEC-0196 |
 | Ops/observabilidad | **L3** | `doctor`, métricas texto, scrape HTTP opt-in con TLS/auth, backup/restore, S3 local, OTLP local | sin OTLP remoto | SPEC-0197/0202 |
 | CI/calidad | **L3** | fmt/clippy/doc, trace/contract/audit, fuzz, loom, MSRV, SBOM, mutación | cobertura no medible local | — |
-| Docs/specs | **L3** | 208 specs, 705 ACs; índice Diátaxis + gate de docs + maturity completo | — | — |
+| Docs/specs | **L3** | 208 specs, 706 ACs; índice Diátaxis + gate de docs + maturity completo | — | — |
 
 ## 3. Gaps priorizados
 
@@ -77,5 +77,5 @@ auditoría externa PQC/Jepsen y datasets ANN-Benchmarks/LDBC completos).
 ## 6. Criterio de cierre de este informe
 
 - Specs de mejora con ACs medibles y tests activos (sin scaffolds `#[ignore]`).
-- Gates `trace`/`contract`/`audit` verdes: 208 specs, 705 ACs.
+- Gates `trace`/`contract`/`audit` verdes: 208 specs, 706 ACs.
 - Los gaps no implementados quedan declarados en este informe y en el backlog.

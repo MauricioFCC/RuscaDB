@@ -147,12 +147,16 @@ impl ArrowColumnarTable {
 }
 
 #[cfg(feature = "arrow-columnar")]
-#[cfg(feature = "arrow-columnar")]
 use crate::catalog::{Catalog, ColumnDef, ColumnType};
 #[cfg(feature = "arrow-columnar")]
 use crate::database::Database;
 #[cfg(feature = "arrow-columnar")]
+#[cfg(feature = "arrow-columnar")]
+use arrow::ipc::reader::{FileReader, StreamReader};
+#[cfg(feature = "arrow-columnar")]
 use ruscadb_core::{EdgeSet, Record, RecordId, RecordMeta, RuscaError, ScalarMap, ScalarValue};
+#[cfg(feature = "arrow-columnar")]
+use std::io::Cursor;
 
 #[cfg(feature = "arrow-columnar")]
 impl Database {
@@ -219,6 +223,63 @@ impl Database {
             });
         }
         self.insert_many(table, records)
+    }
+}
+
+#[cfg(feature = "arrow-columnar")]
+impl Database {
+    /// Inserta un stream/file IPC de Arrow de forma atómica.
+    ///
+    /// Acepta el formato *stream* o *file* de Arrow IPC, procesa cada
+    /// `RecordBatch` con [`Self::insert_arrow_batch`] dentro de una única
+    /// transacción y hace rollback completo si un lote falla (SPEC-0212).
+    ///
+    /// Args:
+    ///     table: Tabla destino.
+    ///     bytes: Contenido IPC de Arrow.
+    ///
+    /// Returns:
+    ///     Número de filas insertadas.
+    ///
+    /// Errors:
+    ///     [`RuscaError::InvalidConfig`] si el IPC no decodifica;
+    ///     las de [`Self::insert_arrow_batch`].
+    pub fn insert_arrow_ipc(&mut self, table: &str, bytes: &[u8]) -> Result<usize, RuscaError> {
+        let file = FileReader::try_new(Cursor::new(bytes), None);
+        let mut batches: Box<dyn Iterator<Item = Result<RecordBatch, arrow::error::ArrowError>>> =
+            match file {
+                Ok(reader) => Box::new(reader),
+                Err(_) => Box::new(
+                    StreamReader::try_new(Cursor::new(bytes), None).map_err(|error| {
+                        RuscaError::InvalidConfig(format!("arrow ipc: {error}"))
+                    })?,
+                ),
+            };
+        let had_tx = self.active_tx.is_some();
+        if !had_tx {
+            self.begin();
+        }
+        let mut inserted = 0usize;
+        for batch in batches.by_ref() {
+            let batch = match batch {
+                Ok(batch) => batch,
+                Err(error) => {
+                    let _ = self.rollback();
+                    return Err(RuscaError::InvalidConfig(format!("arrow ipc: {error}")));
+                }
+            };
+            match self.insert_arrow_batch(table, &batch) {
+                Ok(ids) => inserted += ids.len(),
+                Err(error) => {
+                    let _ = self.rollback();
+                    return Err(error);
+                }
+            }
+        }
+        if !had_tx {
+            self.commit()?;
+        }
+        Ok(inserted)
     }
 }
 

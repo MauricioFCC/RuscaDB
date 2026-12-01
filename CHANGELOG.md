@@ -37,7 +37,8 @@ proyecto se adhiere a [Semantic Versioning](https://semver.org/lang/es/).
 
 - **Ciclo 40 (2026-12-01)**: reclamación de páginas en `drop_index`/`drop_table`
   (heap e índices a la free-list persistida) y `create_table` reutiliza la
-  free-list; AC-0205-03 / AC-0207-03.
+  free-list; ingesta Arrow IPC stream/file atómica (`insert_arrow_ipc`);
+  AC-0205-03 / AC-0207-03 / AC-0212-13.
 - **Ciclo 39 (2026-12-01)**: wrappers batch Python/Node (`begin`,
   `insert_batch`, `insert_batch_jsonl`), SBOM CycloneDX como asset del release y
   verificación de assets (checksums consolidados).

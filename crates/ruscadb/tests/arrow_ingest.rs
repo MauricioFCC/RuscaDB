@@ -71,6 +71,29 @@ fn test_ac_0212_07_arrow_ingest() {
     );
 }
 
+/// AC-0212-13 — un stream IPC de Arrow se ingesta de forma atómica.
+#[test] // @spec AC-0212-13
+fn test_ac_0212_13_arrow_ipc_stream() {
+    let dir = tempfile::tempdir().expect("dir");
+    let mut db = open(dir.path());
+    let batch = batch(20);
+    let mut bytes = Vec::new();
+    {
+        let mut writer =
+            arrow::ipc::writer::StreamWriter::try_new(&mut bytes, batch.schema().as_ref())
+                .expect("writer");
+        writer.write(&batch).expect("write");
+        writer.finish().expect("finish");
+    }
+    let inserted = db.insert_arrow_ipc("t", &bytes).expect("ingest ipc");
+    assert_eq!(inserted, 2);
+    assert_eq!(
+        db.execute("SELECT * FROM t").expect("select").len(),
+        2,
+        "ambas filas del batch"
+    );
+}
+
 /// AC-0212-08 — una columna ausente o un tipo incompatible fallan con error.
 #[test] // @spec AC-0212-08
 fn test_ac_0212_08_arrow_type_errors() {

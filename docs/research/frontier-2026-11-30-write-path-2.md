@@ -107,7 +107,6 @@ Invariantes:
 | WASM sin prepared | no viable: módulo stateless sin `Database` |
 | AST reutilizado | implementado para SELECT/DML simples con `$n`/`?`; joins/agregados/subconsultas usan el camino de texto |
 | HNSW rebuild por fila | `insert_batch` + un build por lote |
-| Arrow sin ingesta | `insert_arrow_batch` (feature `arrow-columnar`) |
+| Arrow sin ingesta | `insert_arrow_batch` (RecordBatch) + `insert_arrow_ipc` (stream/file) |
 | Lotes > memoria | JSONL streaming O(chunk) con rollback |
-| Arrow IPC/Flight | fuera de alcance (siguiente ola) |
 | HNSW paralelo/NN-descent | fuera de alcance (investigación) |
