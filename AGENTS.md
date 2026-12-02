@@ -29,6 +29,8 @@ testing** (`specs/<feature>.md` antes del código).
 - Las flechas de dependencia apuntan **siempre hacia `ruscadb-core`**.
 - Un adapter **no** depende de otro adapter; la composición vive en la fachada.
 - Guard obligatorio: `cargo xtask check-architecture` (0 ciclos, 0 aristas prohibidas).
+- Ratchet de tamaño: `cargo xtask check-size` (los `.rs` sobre 800 líneas se
+  congelan en `size-baseline.txt`; `--update` solo baja).
 - `unsafe` solo en `ruscadb-ffi` (presupuesto en `unsafe-allowlist.toml`); todo
   bloque con `// SAFETY:`. `cargo xtask check-unsafe`.
 
@@ -40,6 +42,7 @@ cargo clippy --workspace --all-targets --all-features -- -D warnings
 cargo test --workspace --all-features
 cargo doc --workspace --no-deps --all-features   # RUSTDOCFLAGS=-D warnings
 cargo xtask check-architecture
+cargo xtask check-size
 cargo xtask check-unsafe
 python scripts/check_ci_config.py
 python scripts/check_disk.py --min-free-gb 10

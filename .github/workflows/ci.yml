@@ -133,6 +133,8 @@ jobs:
           python-version: "3.12"
       - name: hexagonal + dependency cycles
         run: cargo xtask check-architecture
+      - name: file size ratchet
+        run: cargo xtask check-size
       - name: unsafe policy
         run: cargo xtask check-unsafe
       # D1 (retrospectiva 5): la consistencia de esta propia config de CI

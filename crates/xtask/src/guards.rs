@@ -9,6 +9,14 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+/// Umbral por defecto del ratchet de tamaño (líneas por fichero `.rs`).
+const DEFAULT_SIZE_THRESHOLD: usize = 800;
+/// Baseline versionado del ratchet de tamaño (`ruta|lineas`).
+const SIZE_BASELINE: &str = "size-baseline.txt";
+/// Cabecera del baseline (documenta cómo regenerarlo).
+const SIZE_BASELINE_HEADER: &str = "# Ratchet de tamaño (SPEC-0214): solo baja; regenera con `cargo xtask check-size --update`.\n\
+     # Un fichero nuevo sobre el umbral exige justificación o división antes del merge.\n";
+
 /// Guard de arquitectura hexagonal (aristas, ciclos y contratos).
 pub fn check_architecture(root: &Path) -> Result<(), String> {
     let declared = parse_architecture(root.join("architecture.toml").as_path())?;
@@ -105,6 +113,143 @@ pub fn check_unsafe(root: &Path) -> Result<(), String> {
     } else {
         Err(errors.join("\n  - "))
     }
+}
+
+/// Guard de tamaño de archivo (SPEC-0214): congela la cola y solo baja.
+pub fn check_size(root: &Path, update: bool) -> Result<(), String> {
+    let threshold = size_threshold(&root.join("architecture.toml"))?;
+    let measured = measure_size(root, threshold)?;
+    let baseline_path = root.join(SIZE_BASELINE);
+    let previous = read_size_baseline(&baseline_path)?;
+
+    if update && !baseline_path.exists() {
+        write_size_baseline(&baseline_path, &measured)?;
+        println!(
+            "[OK] check_size: baseline inicial con {} ficheros > {threshold} lineas.",
+            measured.len()
+        );
+        return Ok(());
+    }
+
+    let mut errors = Vec::new();
+    for (path, lines) in &measured {
+        match previous.get(path) {
+            None => errors.push(format!(
+                "fichero nuevo sin presupuesto: {path} ({lines} lineas > {threshold}); justifica el diseno o divide antes del merge"
+            )),
+            Some(budget) if lines > budget => errors.push(format!(
+                "{path}: {lines} lineas > presupuesto {budget} (extrae modulo, no crezcas)"
+            )),
+            Some(_) => {}
+        }
+    }
+    if !errors.is_empty() {
+        return Err(errors.join("\n  - "));
+    }
+    if update {
+        write_size_baseline(&baseline_path, &measured)?;
+        println!(
+            "[OK] check_size: baseline rebajado ({} ficheros > {threshold} lineas).",
+            measured.len()
+        );
+        return Ok(());
+    }
+    println!(
+        "[OK] check_size: {} ficheros > {threshold} lineas dentro de presupuesto.",
+        measured.len()
+    );
+    Ok(())
+}
+
+/// Umbral `[size] threshold` de `architecture.toml` (o el default 800).
+fn size_threshold(path: &Path) -> Result<usize, String> {
+    let text = fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    let mut in_size = false;
+    for line in text.lines() {
+        let trimmed = line.trim();
+        if trimmed.starts_with('[') {
+            in_size = trimmed == "[size]";
+            continue;
+        }
+        if !in_size || trimmed.is_empty() || trimmed.starts_with('#') {
+            continue;
+        }
+        if let Some((_, value)) = trimmed
+            .split_once('=')
+            .filter(|(name, _)| name.trim() == "threshold")
+        {
+            return value
+                .trim()
+                .parse()
+                .map_err(|_| format!("architecture.toml: umbral invalido '{}'", value.trim()));
+        }
+    }
+    Ok(DEFAULT_SIZE_THRESHOLD)
+}
+
+/// Mide los `.rs` de `crates/*/src` por encima del umbral (rutas ordenadas).
+fn measure_size(root: &Path, threshold: usize) -> Result<BTreeMap<String, usize>, String> {
+    let mut files = Vec::new();
+    let crates = root.join("crates");
+    let entries = fs::read_dir(&crates).map_err(|e| format!("{}: {e}", crates.display()))?;
+    for entry in entries.flatten() {
+        let src = entry.path().join("src");
+        if src.is_dir() {
+            collect_rs(&src, &mut files)?;
+        }
+    }
+    files.sort();
+    let mut measured = BTreeMap::new();
+    for file in files {
+        let text = fs::read_to_string(&file).map_err(|e| format!("{}: {e}", file.display()))?;
+        let lines = text.lines().count();
+        if lines > threshold {
+            let relative = file.strip_prefix(root).unwrap_or(&file);
+            measured.insert(relative.to_string_lossy().replace('\\', "/"), lines);
+        }
+    }
+    Ok(measured)
+}
+
+/// Lee `size-baseline.txt` (`ruta|lineas`, comentarios y blancos ignorados).
+fn read_size_baseline(path: &Path) -> Result<BTreeMap<String, usize>, String> {
+    let mut budget = BTreeMap::new();
+    if !path.exists() {
+        return Ok(budget);
+    }
+    let text = fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    for (index, line) in text.lines().enumerate() {
+        let line = line.trim();
+        if line.is_empty() || line.starts_with('#') {
+            continue;
+        }
+        let Some((route, value)) = line.rsplit_once('|') else {
+            return Err(format!(
+                "{}:{}: linea invalida (formato ruta|lineas)",
+                path.display(),
+                index + 1
+            ));
+        };
+        let lines = value.trim().parse().map_err(|_| {
+            format!(
+                "{}:{}: lineas invalidas '{}'",
+                path.display(),
+                index + 1,
+                value.trim()
+            )
+        })?;
+        budget.insert(route.trim().to_string(), lines);
+    }
+    Ok(budget)
+}
+
+/// Reescribe el baseline de forma determinista (rutas ordenadas, `|`).
+fn write_size_baseline(path: &Path, budget: &BTreeMap<String, usize>) -> Result<(), String> {
+    let mut text = String::from(SIZE_BASELINE_HEADER);
+    for (route, lines) in budget {
+        text.push_str(&format!("{route}|{lines}\n"));
+    }
+    fs::write(path, text).map_err(|e| format!("{}: {e}", path.display()))
 }
 
 /// Resultado agregado de una spec.
@@ -844,7 +989,7 @@ fn declared_acs(header: &str) -> Vec<String> {
 
 #[cfg(test)]
 mod tests {
-    use super::unsafe_lines;
+    use super::*;
 
     /// Los literales de carácter con comillas no abren una cadena falsa.
     #[test]
@@ -858,5 +1003,89 @@ mod tests {
     fn unsafe_lines_ignores_strings_and_comments() {
         let source = "let s = \"unsafe {}\";\n/* unsafe */\nfn g() {}";
         assert!(unsafe_lines(source).is_empty());
+    }
+
+    /// Escribe un `architecture.toml` mínimo con el umbral indicado.
+    fn write_threshold(root: &Path, threshold: usize) {
+        fs::write(
+            root.join("architecture.toml"),
+            format!("[size]\nthreshold = {threshold}\n"),
+        )
+        .expect("escribir architecture.toml");
+    }
+
+    /// Crea un `.rs` con `lines` líneas.
+    fn write_lines(root: &Path, relative: &str, lines: usize) {
+        let path = root.join(relative);
+        fs::create_dir_all(path.parent().expect("padre")).expect("crear directorios");
+        let body: String = (0..lines).map(|index| format!("// {index}\n")).collect();
+        fs::write(path, body).expect("escribir .rs");
+    }
+
+    /// Escribe el baseline con las entradas dadas (cabecera incluida).
+    fn write_baseline(root: &Path, entries: &[(&str, usize)]) {
+        let mut text = String::from(SIZE_BASELINE_HEADER);
+        for (route, lines) in entries {
+            text.push_str(&format!("{route}|{lines}\n"));
+        }
+        fs::write(root.join(SIZE_BASELINE), text).expect("escribir baseline");
+    }
+
+    /// @spec AC-0214-01
+    #[test]
+    fn test_ac_0214_01_growth_over_budget_fails() {
+        let dir = tempfile::tempdir().expect("temporal");
+        write_threshold(dir.path(), 10);
+        write_lines(dir.path(), "crates/demo/src/big.rs", 12);
+        write_baseline(dir.path(), &[("crates/demo/src/big.rs", 11)]);
+        let error = check_size(dir.path(), false).expect_err("debe fallar");
+        assert!(error.contains("crates/demo/src/big.rs"), "{error}");
+        assert!(error.contains("12"), "{error}");
+        assert!(error.contains("11"), "{error}");
+    }
+
+    /// @spec AC-0214-02
+    #[test]
+    fn test_ac_0214_02_new_god_file_fails() {
+        let dir = tempfile::tempdir().expect("temporal");
+        write_threshold(dir.path(), 10);
+        write_lines(dir.path(), "crates/demo/src/new.rs", 20);
+        write_baseline(dir.path(), &[]);
+        let error = check_size(dir.path(), true).expect_err("update no auto-inscribe");
+        assert!(error.contains("sin presupuesto"), "{error}");
+        let baseline = fs::read_to_string(dir.path().join(SIZE_BASELINE)).expect("leer baseline");
+        assert!(!baseline.contains("new.rs"), "{baseline}");
+    }
+
+    /// @spec AC-0214-03
+    #[test]
+    fn test_ac_0214_03_update_only_lowers() {
+        let dir = tempfile::tempdir().expect("temporal");
+        write_threshold(dir.path(), 10);
+        write_lines(dir.path(), "crates/demo/src/a.rs", 12);
+        write_baseline(dir.path(), &[("crates/demo/src/a.rs", 20)]);
+        check_size(dir.path(), true).expect("update rebaja");
+        let baseline = fs::read_to_string(dir.path().join(SIZE_BASELINE)).expect("leer baseline");
+        assert!(baseline.contains("crates/demo/src/a.rs|12"), "{baseline}");
+
+        write_lines(dir.path(), "crates/demo/src/a.rs", 13);
+        let error = check_size(dir.path(), true).expect_err("no puede subir");
+        assert!(error.contains("presupuesto 12"), "{error}");
+    }
+
+    /// @spec AC-0214-04
+    #[test]
+    fn test_ac_0214_04_baseline_lists_only_over_threshold() {
+        let dir = tempfile::tempdir().expect("temporal");
+        write_threshold(dir.path(), 1000);
+        write_lines(dir.path(), "crates/demo/src/big.rs", 1001);
+        write_lines(dir.path(), "crates/demo/src/small.rs", 1000);
+        check_size(dir.path(), true).expect("baseline inicial");
+        let baseline = fs::read_to_string(dir.path().join(SIZE_BASELINE)).expect("leer baseline");
+        assert!(
+            baseline.contains("crates/demo/src/big.rs|1001"),
+            "{baseline}"
+        );
+        assert!(!baseline.contains("small.rs"), "{baseline}");
     }
 }

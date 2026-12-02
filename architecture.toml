@@ -31,3 +31,9 @@
 "ruscadb-mcp" = ["ruscadb"]
 "ruscadb-cli" = ["ruscadb", "ruscadb-mcp"]
 "xtask" = []
+
+# Ratchet de tamaño por fichero (SPEC-0214). `cargo xtask check-size` mide los
+# `.rs` de `crates/*/src`; los que superan `threshold` se congelan en
+# `size-baseline.txt` (solo baja). Bajarlo es una decisión explícita.
+[size]
+threshold = 800

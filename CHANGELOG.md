@@ -9,6 +9,15 @@ proyecto se adhiere a [Semantic Versioning](https://semver.org/lang/es/).
 
 ### Added
 
+- **SPEC-0214 (2026-12-02)**: `cargo xtask check-size` congela el tamaño de los
+  `.rs` de `crates/*/src` sobre el umbral de `architecture.toml` (800 líneas).
+  `size-baseline.txt` versiona `ruta|lineas` (21 ficheros) y `--update` solo
+  rebaja: un fichero nuevo sobre el umbral falla como "sin presupuesto" en vez
+  de auto-inscribirse. Entra en T1/CI junto a `check-architecture`; tests
+  `test_ac_0214_*` en `crates/xtask`.
+
+### Added
+
 - **Integración Swarmind (2026-11-06)**: `docs/RECOMENDACIONES-SWARMIND.md`
   documenta el contrato C-ABI consumido, benchmarks de KNN exacto/binario/
   cuantizado/filtrado y recomendaciones upstream (prepared en FFI, tipo de id

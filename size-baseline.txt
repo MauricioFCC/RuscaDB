@@ -1,0 +1,23 @@
+# Ratchet de tamaño (SPEC-0214): solo baja; regenera con `cargo xtask check-size --update`.
+# Un fichero nuevo sobre el umbral exige justificación o división antes del merge.
+crates/ruscadb-ai/src/lib.rs|993
+crates/ruscadb-btree/src/lib.rs|985
+crates/ruscadb-ffi/src/lib.rs|2829
+crates/ruscadb-fvs/src/lib.rs|1100
+crates/ruscadb-multimodal/src/lib.rs|1301
+crates/ruscadb-query/src/ast.rs|1434
+crates/ruscadb-query/src/lib.rs|1305
+crates/ruscadb-query/src/parser.rs|1997
+crates/ruscadb-ts/src/lib.rs|849
+crates/ruscadb-txn/src/lib.rs|903
+crates/ruscadb-wal/src/lib.rs|1825
+crates/ruscadb-wasm/src/lib.rs|1163
+crates/ruscadb/src/catalog.rs|1049
+crates/ruscadb/src/columnar.rs|1079
+crates/ruscadb/src/database.rs|1266
+crates/ruscadb/src/heap.rs|943
+crates/ruscadb/src/indexes.rs|1470
+crates/ruscadb/src/ivf_pq.rs|883
+crates/ruscadb/src/table_api.rs|2657
+crates/xtask/src/guards.rs|1091
+crates/xtask/src/main.rs|1276

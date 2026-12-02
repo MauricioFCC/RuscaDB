@@ -213,3 +213,4 @@
 | SPEC-0211 | `prepared_statements_ffi` | implemented | real | `prepared_statements_ffi.md` |
 | SPEC-0212 | `bulk_write_path` | implemented | real | `bulk_write_path.md` |
 | SPEC-0213 | `release_checklist` | implemented | real | `release_checklist.md` |
+| SPEC-0214 | `architecture_size_ratchet` | implemented | real | `architecture_size_ratchet.md` |

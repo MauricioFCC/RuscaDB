@@ -12,6 +12,8 @@
 //!   (puerta T2 v0, SPEC-0061; sin el path lee stdin).
 //! - `red <spec>`: gate RED-first (SPEC-0094) para specs `planned`/`draft`:
 //!   exige que los tests citados por sus ACs fallen antes de implementar.
+//! - `check-size [--update]`: ratchet de tamaño por fichero (SPEC-0214);
+//!   congela los `.rs` sobre el umbral de `architecture.toml` y solo baja.
 //! - `gc [--apply] [--all] [--max-age-hours N] [--json] [--root DIR]`:
 //!   recolector de artefactos regenerables (`target/`, `mutants.out*`, ...)
 //!   con allowlist y dry-run por defecto (SPEC-0192).
@@ -39,6 +41,7 @@ fn main() -> ExitCode {
         "judge" => judge_cmd(args.next()),
         "red" => red_cmd(args.next()),
         "check-architecture" => guard_cmd(guards::check_architecture),
+        "check-size" => size_cmd(args.collect()),
         "check-unsafe" => guard_cmd(guards::check_unsafe),
         "check-specs" => guard_cmd(guards::check_specs),
         "gen-specs-index" => guard_cmd(guards::gen_specs_index),
@@ -51,9 +54,36 @@ fn main() -> ExitCode {
         other => {
             eprintln!(
                 "comando desconocido: {other} (disponibles: trace, contract, judge, red, \
-                 check-architecture, check-unsafe, check-specs, gen-specs-index, mutation-score, \
-                 check-commits, check-changelog, audit, gc, bench-gate)"
+                 check-architecture, check-size, check-unsafe, check-specs, gen-specs-index, \
+                 mutation-score, check-commits, check-changelog, audit, gc, bench-gate)"
             );
+            ExitCode::FAILURE
+        }
+    }
+}
+
+/// `check-size [--update]`: ratchet de tamaño por fichero (SPEC-0214).
+fn size_cmd(args: Vec<String>) -> ExitCode {
+    let mut update = false;
+    for arg in args {
+        match arg.as_str() {
+            "--update" => update = true,
+            other => {
+                eprintln!(
+                    "uso: cargo xtask check-size [--update] (argumento desconocido: {other})"
+                );
+                return ExitCode::from(2);
+            }
+        }
+    }
+    let Some(root) = workspace_root() else {
+        eprintln!("[FAIL] xtask check-size: no se pudo determinar la raiz del workspace");
+        return ExitCode::from(2);
+    };
+    match guards::check_size(&root, update) {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(detail) => {
+            eprintln!("[FAIL] {detail}");
             ExitCode::FAILURE
         }
     }

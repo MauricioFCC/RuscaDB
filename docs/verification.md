@@ -29,6 +29,7 @@ cargo test --workspace --all-features --locked
 
 # 3) Guardrails de arquitectura y unsafe
 cargo xtask check-architecture   # hexagonal: 0 ciclos, 0 aristas prohibidas
+cargo xtask check-size      # ratchet de tamaño por fichero (solo baja)
 cargo xtask check-unsafe    # política de unsafe y presupuestos
 
 # 4) Trazabilidad SDD (spec -> test)
