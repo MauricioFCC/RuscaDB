@@ -192,8 +192,7 @@ Detalle, fuentes y plan de desbloqueo: `docs/research/frontier-2026-10-29.md`
 
 Quedan adapters externos de §7 (Lance, pgwire TCP, KMS/HSM, OTLP HTTP, S3
 real, ONNX runtime), el **spill de hash join**, los **cursores reanudables y
-streaming de JOIN/agregados/ORDER BY**, **AST parametrizado completo** para prepared (SELECT/DML simples ya
-reutilizan AST; joins/agregados/subconsultas pendientes), **WASM prepared**
+streaming de JOIN/agregados/ORDER BY**, **WASM prepared**
 (requiere handle/motor en WASM), **Arrow Flight** (IPC stream/file ya
 soportado), **HNSW paralelo/NN-descent**. El endpoint Prometheus ya está en
 `metrics-http` (SPEC-0197). El gate de mutacion nightly ya es bloqueante

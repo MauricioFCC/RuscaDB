@@ -39,12 +39,12 @@ WASM (coste/binary size) y un modelo de sesión que hoy no existe.
 | H2 | AST con `Expr::Param` y sustitución en bind | no | parser + executor + planner | alto: params en WHERE/VALUES/LIMIT/joins |
 | H3 | Cache de plan por SQL normalizado con placeholders | no | normalizador + cache key | medio: el AST sigue re-parseándose |
 
-**Decisión:** se implementa H2 para el subconjunto `SELECT`/DML simples con
-`$n` o `?` (normalizado a `$n`): el AST se parsea en `prepare` y `bind_statement`
-sustituye `Expr::Column("$n")` por literales antes de ejecutar. Joins, agregados,
-subconsultas, `ON CONFLICT` y cláusulas no-Expr caen al render de literales H1.
-H3 (plan cache normalizado) queda pendiente porque el render de literales cambia
-el texto.
+**Decisión:** se implementa H2 completo: `SELECT` (joins, agregados, ventanas,
+set-ops, CTE, derivadas y subconsultas), DML y `ON CONFLICT` con `$n`/`?` se
+parsean una vez y `bind_statement` sustituye `Expr::Column("$n")` por literales
+antes de ejecutar. Solo se cae al render de texto si el parser no produce una
+sentencia bindeable. H3 (plan cache normalizado) queda pendiente porque el
+render de literales cambia el texto.
 
 ### 2.3 Bulk-build HNSW
 
@@ -89,7 +89,7 @@ HNSW insert_batch:        O(n log n) esperado, 1 reserva de capacidad
 Arrow insert_arrow_batch: O(filas · columnas) + O(insert_many)
 JSONL spill:              O(archivo) tiempo, O(chunk_rows) memoria de staging
 Prepared Node:            O(1) por ejecución (id opaco; bind en el motor)
-AST reuse (H2):           O(parse) en prepare + O(bind·AST) por ejecución (SELECT/DML simples)
+AST reuse (H2):           O(parse) en prepare + O(bind·AST) por ejecución (SELECT/DML/set-ops/CTE)
 ```
 
 Invariantes:
@@ -105,7 +105,7 @@ Invariantes:
 |---|---|
 | Node sin prepared | implementado (Koffi + AC-0211-09) |
 | WASM sin prepared | no viable: módulo stateless sin `Database` |
-| AST reutilizado | implementado para SELECT/DML simples con `$n`/`?`; joins/agregados/subconsultas usan el camino de texto |
+| AST reutilizado | implementado para SELECT (joins/agregados/subconsultas/set-ops/CTE), DML y ON CONFLICT con `$n`/`?` |
 | HNSW rebuild por fila | `insert_batch` + un build por lote |
 | Arrow sin ingesta | `insert_arrow_batch` (RecordBatch) + `insert_arrow_ipc` (stream/file) |
 | Lotes > memoria | JSONL streaming O(chunk) con rollback |

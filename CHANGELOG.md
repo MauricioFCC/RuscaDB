@@ -35,6 +35,10 @@ proyecto se adhiere a [Semantic Versioning](https://semver.org/lang/es/).
 
 ### Added
 
+- **Ciclo 42 (2026-12-02)**: AST completo en prepared para `SELECT` con
+  joins/agregados/ventanas/set-ops/CTE/derivadas/subconsultas, DML y
+  `ON CONFLICT` con `$n`/`?`; solo cae a texto si el parser no produce sentencia
+  bindeable.
 - **Ciclo 41 (2026-12-01)**: SBOM CycloneDX determinista desde `cargo metadata`
   (`scripts/generate_sbom.py`) y publicación como asset del release; gate y
   tests de release actualizados.
