@@ -501,9 +501,10 @@ cargo xtask trace                             707 AC
 cargo xtask contract                          OK
 cargo xtask check-architecture / check-unsafe OK
 python scripts/check_ci_config.py             OK (incluye conformance ubuntu+windows)
-python scripts/check_docs.py                  OK (41 ficheros, 68 enlaces)
+python scripts/check_docs.py                  OK (gate limpio, enlaces v?lidos)
 python scripts/check_release_assets.py --dry-run     OK (8 targets/assets)
 python scripts/check_release_checklist.py --dry-run  OK (checklist completa)
+Release v0.1.0                              18 assets, checksums 0 bad, SBOM 213, smoke 0.1.0
 python scripts/check_disk.py --min-free-gb 10  OK (preflight de espacio en target/)
 python scripts/coverage_gate.py lcov.info ...  PASS (core 84.9, txn 97.0, wal 94.0)
 cargo xtask mutation-score (parcial)          85,71 % (objetivo nightly >= 85 %)

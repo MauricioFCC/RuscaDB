@@ -32,7 +32,7 @@ auditoría externa PQC/Jepsen y datasets ANN-Benchmarks/LDBC completos).
 | Core record/catalog | **L3** | 4 archivos, 7 tests; catálogo v1–v4 con overflow | `drop_column`/`rename_column` ausentes | — |
 | Storage/page/buffer | **L3** | 4 archivos, 27 tests; LRU-K, free-list, checksums, sets en hot paths | compactación de páginas | SPEC-0194 |
 | WAL/MVCC | **L3** | 7 archivos, 148 marcadores; group commit, segmented, cifrado, crash harness, loom, SSI | sin Jepsen externo | SPEC-0195 (reclaim) |
-| Query/RQL | **L3** | 6 archivos, 105 marcadores; SELECT/DML/joins/CTE/ventanas/subconsultas/set-ops; planner por coste + stats + plan cache + EXPLAIN ANALYZE + streaming simple + prepared/batch + Arrow + JSONL spill (SPEC-0201/0203/0204/0210/0211/0212) | correlacionadas/laterales | — |
+| Query/RQL | **L3** | 6 archivos, 105 marcadores; SELECT/DML/joins/CTE/ventanas/subconsultas/set-ops; planner por coste + stats + plan cache + EXPLAIN ANALYZE + streaming simple + prepared/batch + AST completo + Arrow + JSONL spill (SPEC-0201/0203/0204/0210/0211/0212) | correlacionadas/laterales | — |
 | Índices B-tree/HNSW/IVF/FVS/FTS | **L3** | 13 archivos, 187 marcadores; recall, ACORN, RaBitQ, BM25; recall@10 determinista | sin ANN-Benchmarks externo | SPEC-0198 |
 | Grafo | **L2** | CSR, algoritmos, `RELATE`, BFS; 50 marcadores | sin LDBC Graphalytics ni edge delete | SPEC-0198 |
 | Multimodal/AI | **L2** | CAS blobs, embeddings estáticos, MLP ONNX-like | sin runtime ONNX real/GPU | — |
