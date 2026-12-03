@@ -42,7 +42,8 @@ Si un número aparece en dos sitios, es un bug de documentación.
 - [`research/`](research/): paper trail por ciclo (`frontier-<fecha>-<tema>.md`),
   con URLs leídas o `[UNVERIFIED]`. Últimos: `frontier-2026-11-03-docs.md` y
   `frontier-2026-11-03-hash-join.md`.
-- [`adr/`](adr/): decisiones arquitectónicas (ADR; local-only, no se publican).
+- `docs/adr/` (local-only): decisiones arquitectónicas (ADR); no se publican
+  ni se enlazan desde la documentación pública.
 - [`RECOMENDACIONES-SWARMIND.md`](RECOMENDACIONES-SWARMIND.md): qué
   consume Swarmind de RuscaDB, hallazgos de la integración y cambios de
   upstream que desbloquean más capacidad (2026-11-06).

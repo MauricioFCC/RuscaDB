@@ -634,7 +634,7 @@ impl Database {
     /// Errors:
     ///     [`RuscaError::TypeMismatch`] con la cláusula causante y la
     ///     alternativa `execute()`.
-    fn reject_non_streamable(select: &Select) -> Result<(), RuscaError> {
+    pub(crate) fn reject_non_streamable(select: &Select) -> Result<(), RuscaError> {
         let reason = if select.from_derived.is_some() {
             Some("tabla derivada FROM (subquery)")
         } else if select.join.is_some() {

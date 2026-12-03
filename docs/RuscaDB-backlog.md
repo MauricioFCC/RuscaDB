@@ -94,8 +94,8 @@ Informe de madurez: `docs/RuscaDB-maturity.md`. Research:
 
 ## Criterio de aceptación de este cierre
 
-- **208 specs**: 208 `implemented` (0 `proposed`);
-  `cargo xtask audit` en 0 ACs sin test y **707 ACs trazados**.
+- **216 specs**: 211 `implemented` + 5 `proposed`;
+  `cargo xtask audit` en 0 ACs sin test y **738 ACs trazados**.
 - Cada fase conserva ACs, complejidad y tests SQL; todas las specs
   implementadas tienen gates verdes y tests activos (sin scaffolds `#[ignore]`).
 - Lo no aplicado sigue aquí con motivo (auditoría externa PQC, KMS/HSM,
@@ -117,13 +117,17 @@ quede solo en los research docs:
 | Release/instalación | Implementado (SPEC-0208): validador offline, fallback git, docs `--dry-run` | Bajo | crear tag `v*` para publicar |
 | Checklist de release | Implementado (SPEC-0213): checklist, benchmarks y gate offline; tag/push operativos | Bajo | cierre de release |
 | DROP INDEX / DROP TABLE | Implementados en RQL (SPEC-0205/0207/0209); reclamación de páginas y CASCADE pendientes | Medio | siguiente ola de schema |
-| Streaming / cursores con estado | Streaming simple implementado (SPEC-0210); cursores reanudables y streaming de JOIN/agregados/ORDER BY pendientes | Medio | resultados mayores que el presupuesto de memoria |
+| Streaming / cursores con estado | Cursores reanudables implementados (SPEC-0217); streaming de JOIN/agregados/ORDER BY pendiente | Medio | resultados mayores que el presupuesto de memoria |
 | Prepared statements en C-ABI | Implementado (SPEC-0211): prepare/execute_prepared/free + LRU 128, params tipados y wrappers Python/Node | Medio | paridad engine↔drivers (WASM stateless, fuera) |
 | Escritura por lotes / transacciones | Implementado (SPEC-0212): `begin` + `insert_batch` + JSONL spill + Arrow + HNSW `insert_batch`; un commit/build por lote | Alto | inserciones masivas |
 | JOIN de 3+ tablas y no-equi | Diferida | Alto | demanda real; hoy 2 tablas + igualdad |
-| Servidor pgwire TCP | Diferida | Alto | adapter de servidor (fuera del core embebido) |
+| WASM prepared | SPEC-0215 `proposed/stub` | Alto | motor/VFS en WASM + handles de sesi?n |
+| HNSW paralelo/NN-descent | Implementado (SPEC-0216): `insert_batch_parallel` con NN-Descent determinista, fallback secuencial y 4 ACs | Alto | bench release para objetivo 2x |
+| Arrow Flight / Flight SQL | SPEC-0219 `proposed/stub` | Alto | RPC de red opt-in + TLS fail-closed |
+| Auditor?a PQC externa | SPEC-0221 `proposed/stub` | Medio | auditor independiente + remediaci?n |
+| Servidor pgwire TCP | SPEC-0220 `proposed/stub` | Alto | adapter de servidor opt-in (fuera del core embebido) |
 | TLS/auth en `metrics-http` | Implementado (SPEC-0202) | Medio | Bearer + rustls con fail-closed |
-| KMS/HSM externo | Fuera de alcance | Alto | requisito de custodia externa |
+| KMS/HSM externo | SPEC-0220 `proposed/stub` | Alto | requisito de custodia externa |
 | mdBook/MkDocs | Diferida | Medio | publicación de documentación externa |
 | Vale/spellcheck y traducción EN | Diferida | Medio | documentación pública en inglés |
 

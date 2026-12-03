@@ -12,7 +12,7 @@
 > - **placeholder**: no ofrece seguridad/funcionalidad real; feature off por
 >   defecto y spec en `proposed`.
 >
-> Gates verificados: clippy, fmt, trace (568 AC), contract, architecture,
+> Gates verificados: clippy, fmt, trace (738 AC), contract, architecture,
 > unsafe, CI config — todos verdes.
 
 ## 1. Inventario del repositorio
@@ -20,8 +20,8 @@
 | Componente | Cantidad |
 |---|---|
 | Crates del workspace | 23 |
-| Specs SDD (`specs/*.md`) | 176 (175 `implemented`, 1 `proposed`) |
-| AC trazados (`cargo xtask trace`) | 568 |
+| Specs SDD (`specs/*.md`) | 216 (211 `implemented`, 5 `proposed`) |
+| AC trazados (`cargo xtask trace`) | 734 |
 | Tests (archivos `.rs` en tests/) | 148 |
 | LOC Rust (aprox.) | 66 957 |
 | Docs en `docs/` | 14 archivos (+1 ADR local) |
@@ -119,12 +119,12 @@ existentes (page manager, HNSW, planner, TS, columnar).
   (SPEC-0197): `GET /metrics`, Bearer/TLS fail-closed (SPEC-0202) y
   `POST/otros` → 405.
 - Aplicar zstd al formato fisico de pagina columnar (hoy ALP/FOR propios).
-- Streaming de JOIN/agregados/`ORDER BY` y cursores reanudables (SPEC-0210
-  cubre solo `SELECT` simple).
+- Streaming de JOIN/agregados/`ORDER BY` (los cursores reanudables de `SELECT`
+  simple ya están en SPEC-0216).
 - Prepared statements solo en WASM (el C-ABI, Python y Node ya los exponen,
   SPEC-0211); el modulo WASM es stateless y no tiene handle de motor.
-- Arrow IPC/Flight y HNSW paralelo/NN-descent (la ingesta `RecordBatch` y el
-  `insert_batch` secuencial ya existen, SPEC-0212).
+- Arrow Flight (IPC stream/file ya soportado) y adapters externos; HNSW
+  bulk/NN-Descent ya implementado en SPEC-0215.
 - ~~Reclamacion de paginas tras `DROP INDEX`/`DROP TABLE`~~: **cerrado**
   (free-list persistida; `create_table` reutiliza).
 
@@ -190,22 +190,31 @@ Detalle, fuentes y plan de desbloqueo: `docs/research/frontier-2026-10-29.md`
 
 ## 8. Siguiente paso recomendado
 
-Quedan adapters externos de §7 (Lance, pgwire TCP, KMS/HSM, OTLP HTTP, S3
-real, ONNX runtime), el **spill de hash join**, los **cursores reanudables y
-streaming de JOIN/agregados/ORDER BY**, **AST parametrizado completo** para prepared (SELECT/DML simples ya
-reutilizan AST; joins/agregados/subconsultas pendientes), **WASM prepared**
-(requiere handle/motor en WASM), **Arrow Flight** (IPC stream/file ya
-soportado), **HNSW paralelo/NN-descent**. El endpoint Prometheus ya está en
-`metrics-http` (SPEC-0197). El gate de mutacion nightly ya es bloqueante
-(>= 85 %) y la cuantizacion/filtrado ya se exponen en RQL y ABI.
+Research SOTA y specs amplias con ACs trazados para todos los gaps pesados:
 
-## 9. Verificacion de gates (2026-11-02)
+| Gap | Spec | Estado | Siguiente paso |
+|---|---|---|---|
+| WASM prepared | SPEC-0215 | `proposed/stub` | VFS + `Database` en WASM + sesión/LRU |
+| HNSW paralelo/NN-descent | SPEC-0216 | `implemented/real` | Bench release/corpus grande para el objetivo 2x |
+| Cursores reanudables | SPEC-0217 | `implemented/real` | Fase 2: locator de página (O(n) total) |
+| Spill de hash join | SPEC-0218 | `proposed/stub` | Grace/hybrid + limpieza RAII |
+| Arrow Flight / Flight SQL | SPEC-0219 | `proposed/stub` | DoGet/DoPut loopback + TLS fail-closed |
+| Adapters externos | SPEC-0220 | `proposed/stub` | pgwire TCP, KMS, OTLP, S3, ONNX opt-in |
+| Auditoría PQC | SPEC-0221 | `proposed/stub` | Auditoría externa + remediación |
+
+Pendientes fuera de esas specs: streaming de JOIN/agregados/ORDER BY (requiere
+operadores con estado y spill), JOIN de 3+ tablas/no-equi y subconsultas
+correlacionadas/laterales. `metrics-http` (SPEC-0197) y el gate de mutación
+nightly ya están cerrados (>= 85 %). Detalle y fuentes:
+`docs/research/frontier-2026-12-02-heavy-gaps.md`.
+
+## 9. Verificacion de gates (2026-12-02)
 
 - `cargo fmt --all -- --check`: OK.
 - `cargo clippy --workspace --all-targets --all-features -- -D warnings`: OK.
-- `cargo test --workspace --all-features -j 4`: ultimo run completo 229 suites,
-  1311 tests, 0 fallos.
-- `cargo xtask trace`: 707 AC trazados.
+- `cargo test --workspace --all-features -j 2`: ultimo run completo 232 suites,
+  1325 tests, 0 fallos, 21 ignorados.
+- `cargo xtask trace`: 738 AC trazados.
 - `cargo xtask contract`: OK.
 - `cargo xtask check-architecture`: 0 ciclos, 0 aristas prohibidas.
 - `cargo xtask check-unsafe`: OK (presupuesto 93).
@@ -216,13 +225,13 @@ soportado), **HNSW paralelo/NN-descent**. El endpoint Prometheus ya está en
 - `python scripts/check_docs.py`: OK (41 ficheros, 68 enlaces; índice completo).
 - `python scripts/coverage_gate.py lcov.info --scope …`: PASS en local
   (core 84.9 %, txn 97.0 %, wal 94.0 %; rustup 1.99.0 + llvm-tools-preview).
-- `cargo xtask check-specs`: 208 specs (208 implemented), 208 `real`, 0 `stub`, 0 `placeholder`.
+- `cargo xtask check-specs`: 216 specs (211 implemented + 5 proposed), 211 `real` + 5 `stub`, 0 `placeholder`.
 - `cargo xtask mutation-score`: 85,71 % sobre el run parcial de `segmented_wal`
   (objetivo 85 %); fixture 1/3 -> exit 1.
 
 ## 10. Cierre de stubs y propuestas (2026-11-03)
 
-Estado 2026-11-30: **208 specs `implemented`, 208 `real`, 0 `stub`,
+Estado 2026-12-02: **216 specs (211 `implemented` + 5 `proposed`), 211 `real` + 5 `stub`,
 0 `placeholder`**, 0 codigo sin implementar (audit: 0
 `todo!`/`unimplemented!`, 707 ACs trazados).
 
@@ -304,7 +313,7 @@ Pasaron a `maturity: real` en este ciclo:
 - **`cargo xtask check-specs`**: valida frontmatter (id unico, feature, status),
   `status`/`maturity` permitidos, ACs declarados con el prefijo correcto y
   `implemented` con al menos un AC. Integrado en el job `architecture` de CI.
-- **`docs/specs-index.md`**: indice generado (208 specs) con
+- **`docs/specs-index.md`**: indice generado (216 specs) con
   `cargo xtask gen-specs-index`; fuente unica para ver status y madurez.
 - Estado: **193 `implemented`**, 0 `accepted`, 0 `proposed`; madurez declarada
   **58 `real`, 0 `stub`, 0 `placeholder`**.

@@ -29,6 +29,9 @@ paths = [
   # valor es público en el test. Cualquier secreto REAL sigue detectándose en
   # el resto del workspace.
   '''crates/ruscadb-crypto/''',
+  # Fixtures TLS de test (certificado autofirmado y clave de prueba localhost).
+  # No son secretos: solo válidos para tests, documentados en el README.
+  '''crates/ruscadb/tests/fixtures/tls/''',
   # Especificaciones (SDD): describen contratos y ACs; sin credenciales.
   '''specs/''',
   # Documentación de Markdown (README, SECURITY, CONTRIBUTING, docs guía).

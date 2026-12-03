@@ -17,6 +17,7 @@ mod cache;
 mod catalog;
 mod conformance;
 pub mod contract;
+mod cursor;
 mod database;
 mod delete;
 mod dml;
@@ -349,6 +350,7 @@ pub use metrics::Metrics;
 
 pub use catalog::{Catalog, ColumnDef, ColumnType, IndexDef, TableDef};
 pub use conformance::{canonical_number, canonical_rows, compare, scalar_json};
+pub use cursor::ResultCursor;
 pub use database::{Database, DbConfig};
 pub use edge_meta::{EDGE_META_TABLE, EdgeMeta, MAX_PAYLOAD_BYTES};
 pub use encryption::EncryptionConfig;

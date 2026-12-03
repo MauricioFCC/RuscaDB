@@ -493,12 +493,14 @@ el parseo de T1/T2/T3.
 ## Última verificación de cierre (2026-11-30)
 
 ```text
-cargo test --workspace --all-features -j 4   229 suites, 1311 tests, 0 fallos
+cargo test --workspace --all-features -j 2   232 suites, 1325 tests, 0 fallos, 21 ignorados
 cargo clippy --workspace --all-targets --all-features -- -D warnings   OK
 cargo fmt --all -- --check                    OK
 cargo xtask audit                             0 ACs sin test, 0 todo!/unimplemented!
-cargo xtask check-specs                       208 specs (208 impl, 0 accepted, 0 proposed)
-cargo xtask trace                             707 AC
+cargo xtask check-specs                       216 specs (211 impl, 0 accepted, 5 proposed)
+cargo xtask trace                             738 AC
+cargo test -p ruscadb --test cursor           3/3 AC-0217 verdes
+cargo test -p ruscadb-vector                  20/20 (4 AC-0216 verdes)
 cargo xtask contract                          OK
 cargo xtask check-architecture / check-unsafe OK
 python scripts/check_ci_config.py             OK (incluye conformance ubuntu+windows)

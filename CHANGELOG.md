@@ -44,6 +44,23 @@ proyecto se adhiere a [Semantic Versioning](https://semver.org/lang/es/).
 
 ### Added
 
+- **Ciclo 43 (2026-12-02)**: research SOTA
+  (`docs/research/frontier-2026-12-02-heavy-gaps.md`) y specs amplias para los
+  gaps pesados: WASM prepared (SPEC-0215), HNSW paralelo/NN-descent
+  (SPEC-0216), cursores reanudables (SPEC-0217), spill de hash join (SPEC-0218),
+  Arrow Flight (SPEC-0219), adapters externos (SPEC-0220) y auditoria PQC
+  (SPEC-0221). **Cursores reanudables (SPEC-0217) implementados**:
+  `Database::cursor` + `ResultCursor::fetch(n)` con snapshot MVCC,
+  `LIMIT`/`OFFSET`/`max_result_rows` y sin materializar el resultado (3 tests
+  de aceptacion verdes). **HNSW bulk (SPEC-0216) implementado**:
+  `insert_batch_parallel` con NN-Descent determinista por hilos, capa 0
+  simetrizada, capas superiores y fallback secuencial; recall@10 0.998 vs
+  0.993 y 4 ACs verdes (objetivo de speedup 2x queda para bench release). Las
+  otras 5 specs quedan `proposed/stub` con ACs y stubs `#[ignore]`.
+- **Ciclo 42 (2026-12-02)**: AST completo en prepared para `SELECT` con
+  joins/agregados/ventanas/set-ops/CTE/derivadas/subconsultas, DML y
+  `ON CONFLICT` con `$n`/`?`; solo cae a texto si el parser no produce sentencia
+  bindeable.
 - **Ciclo 41 (2026-12-01)**: SBOM CycloneDX determinista desde `cargo metadata`
   (`scripts/generate_sbom.py`) y publicación como asset del release; gate y
   tests de release actualizados.

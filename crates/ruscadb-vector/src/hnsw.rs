@@ -8,6 +8,8 @@ use ruscadb_core::{Metric, RuscaError};
 use crate::distance::raw_distance;
 use crate::rng::Rng;
 
+mod bulk;
+
 /// Parámetros de construcción de un índice HNSW.
 #[derive(Clone, Copy, Debug)]
 pub struct HnswParams {
@@ -260,6 +262,30 @@ impl HnswIndex {
             ids.push(self.insert_impl(vector)?);
         }
         Ok(ids)
+    }
+
+    /// Construye un lote grande con NN-Descent paralelo (SPEC-0216).
+    ///
+    /// Solo aplica a un ?ndice vac?o; el algoritmo vive en [`bulk`] para
+    /// mantener este fichero bajo el ratchet de tama?o. Con `threads == 1`,
+    /// lote peque?o o ?ndice no vac?o delega en [`Self::insert_batch`].
+    ///
+    /// Args:
+    ///     vectors: Vectores de dimensi?n `dim`.
+    ///     threads: Hilos de construcci?n (`>= 1`).
+    ///
+    /// Returns:
+    ///     Ids de nodo asignados, en el orden de entrada.
+    ///
+    /// Errors:
+    ///     [`RuscaError::DimensionMismatch`] si alg?n vector no coincide;
+    ///     [`RuscaError::ResourceLimit`] si el budget de RAM no admite el lote.
+    pub fn insert_batch_parallel(
+        &mut self,
+        vectors: &[Vec<f32>],
+        threads: usize,
+    ) -> Result<Vec<usize>, RuscaError> {
+        bulk::insert_batch_parallel(self, vectors, threads)
     }
 
     /// Busca los `k` vecinos más cercanos.
