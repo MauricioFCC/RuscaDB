@@ -1,8 +1,8 @@
 ---
 id: SPEC-0215
 feature: wasm_prepared
-status: proposed
-maturity: stub
+status: implemented
+maturity: real
 owner: bindings-team
 appetite_days: 12
 boundaries:

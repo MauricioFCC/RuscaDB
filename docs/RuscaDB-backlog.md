@@ -94,7 +94,7 @@ Informe de madurez: `docs/RuscaDB-maturity.md`. Research:
 
 ## Criterio de aceptación de este cierre
 
-- **216 specs**: 211 `implemented` + 5 `proposed`;
+- **216 specs**: 212 `implemented` + 4 `proposed`;
   `cargo xtask audit` en 0 ACs sin test y **738 ACs trazados**.
 - Cada fase conserva ACs, complejidad y tests SQL; todas las specs
   implementadas tienen gates verdes y tests activos (sin scaffolds `#[ignore]`).
@@ -121,7 +121,7 @@ quede solo en los research docs:
 | Prepared statements en C-ABI | Implementado (SPEC-0211): prepare/execute_prepared/free + LRU 128, params tipados y wrappers Python/Node | Medio | paridad engine↔drivers (WASM stateless, fuera) |
 | Escritura por lotes / transacciones | Implementado (SPEC-0212): `begin` + `insert_batch` + JSONL spill + Arrow + HNSW `insert_batch`; un commit/build por lote | Alto | inserciones masivas |
 | JOIN de 3+ tablas y no-equi | Diferida | Alto | demanda real; hoy 2 tablas + igualdad |
-| WASM prepared | SPEC-0215 `proposed/stub` | Alto | motor/VFS en WASM + handles de sesi?n |
+| WASM prepared | Implementado (SPEC-0215): `WasmSession` sobre `Database` real en `wasm32-wasip1`, LRU y 4 ACs | Alto | `wasm-opt`/release y VFS IndexedDB opcional |
 | HNSW paralelo/NN-descent | Implementado (SPEC-0216): `insert_batch_parallel` con NN-Descent determinista, fallback secuencial y 4 ACs | Alto | bench release para objetivo 2x |
 | Arrow Flight / Flight SQL | SPEC-0219 `proposed/stub` | Alto | RPC de red opt-in + TLS fail-closed |
 | Auditor?a PQC externa | SPEC-0221 `proposed/stub` | Medio | auditor independiente + remediaci?n |

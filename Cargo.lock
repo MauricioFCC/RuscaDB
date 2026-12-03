@@ -4427,6 +4427,7 @@ version = "0.1.0"
 dependencies = [
  "hex",
  "pretty_assertions",
+ "ruscadb",
  "ruscadb-core",
  "ruscadb-crypto",
  "ruscadb-fts",
@@ -4436,6 +4437,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2",
+ "tempfile",
  "wasm-bindgen",
 ]
 

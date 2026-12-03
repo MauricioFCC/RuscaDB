@@ -53,16 +53,15 @@ pub struct DbConfig {
     pub fsync_policy: FsyncPolicy,
     /// Tope de filas devueltas por `execute` (`None` = sin tope, SPEC-0189).
     pub max_result_rows: Option<usize>,
-    /// Timeout de query en ms (reservado; se aplica en el planner en una fase
-    /// posterior, SPEC-0189).
+    /// Timeout de query en ms (reservado, SPEC-0189).
     pub query_timeout_ms: Option<u64>,
     /// Presupuesto de memoria en bytes para staging de lotes (SPEC-0212).
     pub max_memory_bytes: Option<usize>,
+    /// Omite el lock del sidecar `.lock` (WASI/WASM); por defecto `false`.
+    pub skip_lock: bool,
 }
-
 impl DbConfig {
     /// Crea una configuración de apertura (sin cifrado ni blob store).
-    ///
     /// La política de fsync por defecto es [`FsyncPolicy::Full`] (idéntica al
     /// comportamiento histórico, SPEC-0081, NF-0081-03).
     ///
@@ -79,6 +78,7 @@ impl DbConfig {
             max_result_rows: None,
             query_timeout_ms: None,
             max_memory_bytes: None,
+            skip_lock: false,
         }
     }
 }
@@ -306,7 +306,7 @@ impl Database {
         let manifest_path = manifest_path_for(&config.data_path);
         // Lock cross-proceso (SPEC-0076): solo en modo write. En modo solo
         // lectura no se adquiere (permite lectores concurrentes, SPEC-0109).
-        let lock = if read_only {
+        let lock = if read_only || config.skip_lock {
             None
         } else {
             Some(LockGuard::acquire(&config.data_path)?)

@@ -20,7 +20,7 @@
 "ruscadb-txn" = ["ruscadb-core"]
 "ruscadb-btree" = ["ruscadb-core"]
 "ruscadb-fvs" = ["ruscadb-core", "ruscadb-vector"]
-"ruscadb-wasm" = ["ruscadb-core", "ruscadb-query", "ruscadb-vector", "ruscadb-fts", "ruscadb-fvs", "ruscadb-crypto"]
+"ruscadb-wasm" = ["ruscadb-core", "ruscadb-query", "ruscadb-vector", "ruscadb-fts", "ruscadb-fvs", "ruscadb-crypto", "ruscadb"]
 "ruscadb-ffi" = ["ruscadb-core", "ruscadb"]
 "ruscadb-py" = ["ruscadb-ffi"]
 "ruscadb-node" = ["ruscadb-ffi"]

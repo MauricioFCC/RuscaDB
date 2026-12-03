@@ -214,7 +214,7 @@
 | SPEC-0212 | `bulk_write_path` | implemented | real | `bulk_write_path.md` |
 | SPEC-0213 | `release_checklist` | implemented | real | `release_checklist.md` |
 | SPEC-0214 | `architecture_size_ratchet` | implemented | real | `architecture_size_ratchet.md` |
-| SPEC-0215 | `wasm_prepared` | proposed | stub | `wasm_prepared.md` |
+| SPEC-0215 | `wasm_prepared` | implemented | real | `wasm_prepared.md` |
 | SPEC-0216 | `hnsw_parallel` | implemented | real | `hnsw_parallel.md` |
 | SPEC-0217 | `resumable_cursor` | implemented | real | `resumable_cursor.md` |
 | SPEC-0218 | `hash_join_spill` | proposed | stub | `hash_join_spill.md` |

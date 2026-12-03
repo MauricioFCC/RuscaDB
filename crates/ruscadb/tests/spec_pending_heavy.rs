@@ -4,22 +4,6 @@
 //! implementacion. Al implementar cada spec se activan y completan.
 //! SPEC-0217 (cursores) ya esta implementada en `tests/cursor.rs`.
 
-#[test] // @spec AC-0215-01
-#[ignore = "SPEC-0215 proposed: WASM prepared"]
-fn test_ac_0215_01_wasm_prepared_roundtrip() {}
-
-#[test] // @spec AC-0215-02
-#[ignore = "SPEC-0215 proposed: WASM prepared"]
-fn test_ac_0215_02_wasm_prepared_errors() {}
-
-#[test] // @spec AC-0215-03
-#[ignore = "SPEC-0215 proposed: WASM prepared"]
-fn test_ac_0215_03_wasm_prepared_lru() {}
-
-#[test] // @spec AC-0215-04
-#[ignore = "SPEC-0215 proposed: WASM prepared"]
-fn test_ac_0215_04_wasm_conformance() {}
-
 #[test] // @spec AC-0218-01
 #[ignore = "SPEC-0218 proposed: spill hash join"]
 fn test_ac_0218_01_spill_equivalence() {}

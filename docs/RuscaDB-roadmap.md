@@ -7,7 +7,7 @@
 > Este documento es la **fuente de verdad de diseño** (spec-first): el código se
 > deriva de aquí. Identificadores en inglés; documentación en español.
 >
-> **Estado vigente (2026-11-05).** 216 specs (211 implementadas + 5 propuestas) y 738 ACs trazados;
+> **Estado vigente (2026-11-05).** 216 specs (212 implementadas + 5 propuestas) y 738 ACs trazados;
 > cobertura local core 84.9 % / txn 97.0 % / wal 94.0 %. Este documento conserva
 > el diseño y el historial de olas; **no duplica el estado**. Fuentes canónicas:
 > [specs-index](specs-index.md) · [madurez](RuscaDB-maturity.md) ·
@@ -945,7 +945,7 @@ completo + commit + CI verde antes de abrir la siguiente.
 | **Ola 6 — escritura MCP + caché persistente + BRDA + RED-first + MVP doc (SPEC-0091..0095)** | ✅ 5/5 | Cierra 2026-10-14: SPEC-0091 (`Database::update(table, id, scalars)` + tools MCP `update`/`delete` read_write-only con RBAC delegado); SPEC-0092 (reporte de ramas BRDA por crate + artefacto JSON en CI); SPEC-0093 (sidecar `<data>.cache.json`: restauración best-effort, invalidación por mutación y omisión en bases cifradas); SPEC-0094 (`cargo xtask red` + job PR `red-first` con `scripts/red_first_gate.py`); SPEC-0095 (`docs/MVP.md` coherente con las Olas 0–6 + guard de contenido). |
 | **Ola 7 — cierre de límites del MVP (SPEC-0096…0105)** | ✅ 10/10 | 2026-10-14/16: SPEC-0096 (paginación `LIMIT/OFFSET`), SPEC-0097 (`SELECT DISTINCT`), SPEC-0098 (gate de mutación robusto; MS_diff 100 %), SPEC-0099 (`LEFT [OUTER] JOIN`), SPEC-0100 (provider LLM del harness: llama.cpp local / OpenAI prod), SPEC-0101 (compactación de índices derivados tras `reap`), SPEC-0102 (`RETURNING` en DML), SPEC-0103 (`RIGHT`/`FULL`/`CROSS JOIN`), SPEC-0104 (varios índices secundarios por tabla; catálogo v3/v4 con lectura v1/v2) y SPEC-0105 (`rollback` en modo cifrado: replay del WAL con la clave de apertura, sin tocar disco; límite retirado de `docs/MVP.md`). **448 AC trazados**. Pendiente: JOIN con `WHERE`/`ORDER BY`, KMS/HSM externo (Ola 8); `MERGE` SQL:2003 fuera de alcance. |
 | **Ola 8 — cierre de límites del MVP (SPEC-0106…0108)** | ✅ 3/3 | 2026-10-17/21: SPEC-0106 (pool acotado en modo cifrado: overlay `page_id → (lsn, offset)` + materialización perezosa desde commit records; `rollback` sin `replay()`; límite del pool retirado de `docs/MVP.md`, sustituido por «WAL sin checkpoint en cifrado») y **SPEC-0107** (`INSERT … ON CONFLICT (cols) DO NOTHING | DO UPDATE SET col = literal | excluded.col` con `RETURNING`; ambigüedad atómica; sin keywords nuevos). **464 AC trazados**. SPEC-0108 (`JOIN` con `WHERE`/`ORDER BY`) cerrado. Ola 8 completa. |
-| **Ciclo frontier 43 (gaps pesados)** | ?? parcial | 2026-12-02: research SOTA + specs amplias SPEC-0215..0221; cursor reanudable (SPEC-0217) y HNSW bulk NN-Descent (SPEC-0216) implementados y verificados; 5 specs quedan `proposed/stub` con ACs y stubs. |
+| **Ciclo frontier 43 (gaps pesados)** | ?? parcial | 2026-12-02: research SOTA + specs amplias SPEC-0215..0221; cursor reanudable (SPEC-0217), HNSW bulk NN-Descent (SPEC-0216) y WASM prepared (SPEC-0215) implementados y verificados; 4 specs quedan `proposed/stub` con ACs y stubs. |
 | **Ciclo frontier 42 (AST completo)** | ✅ | 2026-12-02: prepared reutiliza AST para SELECT con joins/agregados/subconsultas/set-ops/CTE, DML y ON CONFLICT. |
 | **Ciclo frontier 41 (SBOM)** | ✅ | 2026-12-01: SBOM CycloneDX desde `cargo metadata` y publicación como asset del release. |
 | **Ciclo frontier 40 (page reclamation + IPC)** | ✅ | 2026-12-01: `drop_index`/`drop_table` liberan heap+índices a la free-list, `create_table` reutiliza páginas e `insert_arrow_ipc` ingesta stream/file atómico. |
@@ -1235,11 +1235,11 @@ con tests de aceptacion que verifican comportamiento (no solo la firma):
 
 ## Estado actual (2026-11-03)
 
-- 23 crates, 216 specs (211 `implemented` + 5 `proposed`), 738 ACs trazados.
+- 23 crates, 216 specs (212 `implemented` + 4 `proposed`), 738 ACs trazados.
 - **Fuente de verdad de madurez**: `docs/RuscaDB-gap-register.md` (tabla por
   spec, stubs declarados y gaps residuales). Este documento no duplica ese
   estado para evitar drift.
-- Madurez declarada: **216 specs (211 `implemented` + 5 `proposed`), 211 `real` + 5 `stub`,
+- Madurez declarada: **216 specs (212 `implemented` + 4 `proposed`), 212 `real` + 4 `stub`,
   0 `placeholder`** (ML-KEM implementado; feature off por defecto, ver
   `docs/adr/ADR-0180-post-quantum.md`).
 - Contratos de dependencia declarados en `architecture.toml` (obligatorio).

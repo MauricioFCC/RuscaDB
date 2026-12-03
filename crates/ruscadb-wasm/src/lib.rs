@@ -11,17 +11,14 @@
 //! serialización y búsqueda es testeable en el host sin esa feature ni el
 //! target `wasm32` (NF-0023-02).
 //!
-//! ## Esquema JSON
-//!
-//! - `parse_query_json` → `{"ok":true,"statement":{...}}` o
-//!   `{"ok":false,"error":"..."}`. El `statement` es `{"kind":"select",...}` o
-//!   `{"kind":"explain","inner":{...select...}}`.
-//! - `vector_search_json` → `{"ok":true,"hits":[{"id":1,"distance":..}]}`.
-//! - `text_search_json` → `{"ok":true,"hits":[{"id":1,"score":..}]}`.
-//! - `seal_json` → `{"ok":true,"nonce":"<hex>","ciphertext":"<hex>"}`.
-//! - `open_json` → `{"ok":true,"plaintext":"<hex>"}`.
 
 #![forbid(unsafe_code)]
+
+#[cfg(feature = "engine")]
+mod session;
+
+#[cfg(feature = "engine")]
+pub use session::{PreparedInfo, WasmSession, params_from_json, session_error_json};
 
 use std::collections::HashMap;
 use std::collections::hash_map::RandomState;

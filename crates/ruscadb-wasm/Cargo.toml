@@ -21,6 +21,8 @@ default = []
 # Bindings JS (wasm-bindgen). Opcional para que el crate compile y se testee en
 # el host sin el target wasm32 ni dependencias de bindgen.
 wasm = ["dep:wasm-bindgen"]
+# Motor relacional real en WASI/WASM (Database completo + prepared).
+engine = ["dep:ruscadb"]
 
 [dependencies]
 ruscadb-core = { workspace = true }
@@ -29,6 +31,7 @@ ruscadb-vector = { workspace = true }
 ruscadb-fts = { workspace = true }
 ruscadb-fvs = { workspace = true }
 ruscadb-crypto = { workspace = true }
+ruscadb = { path = "../ruscadb", optional = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 # Nota: version directa (no `workspace = true`) porque cargo-deny 0.20 no
@@ -39,3 +42,4 @@ wasm-bindgen = { version = "0.2", optional = true }
 pretty_assertions = { workspace = true }
 sha2 = { workspace = true }
 hex = { workspace = true }
+tempfile = { workspace = true }

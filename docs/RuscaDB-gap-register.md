@@ -20,7 +20,7 @@
 | Componente | Cantidad |
 |---|---|
 | Crates del workspace | 23 |
-| Specs SDD (`specs/*.md`) | 216 (211 `implemented`, 5 `proposed`) |
+| Specs SDD (`specs/*.md`) | 216 (212 `implemented`, 4 `proposed`) |
 | AC trazados (`cargo xtask trace`) | 734 |
 | Tests (archivos `.rs` en tests/) | 148 |
 | LOC Rust (aprox.) | 66 957 |
@@ -212,8 +212,8 @@ nightly ya están cerrados (>= 85 %). Detalle y fuentes:
 
 - `cargo fmt --all -- --check`: OK.
 - `cargo clippy --workspace --all-targets --all-features -- -D warnings`: OK.
-- `cargo test --workspace --all-features -j 2`: ultimo run completo 232 suites,
-  1325 tests, 0 fallos, 21 ignorados.
+- `cargo test --workspace --all-features -j 2`: ultimo run completo 233 suites,
+  1329 tests, 0 fallos, 17 ignorados.
 - `cargo xtask trace`: 738 AC trazados.
 - `cargo xtask contract`: OK.
 - `cargo xtask check-architecture`: 0 ciclos, 0 aristas prohibidas.
@@ -225,13 +225,13 @@ nightly ya están cerrados (>= 85 %). Detalle y fuentes:
 - `python scripts/check_docs.py`: OK (41 ficheros, 68 enlaces; índice completo).
 - `python scripts/coverage_gate.py lcov.info --scope …`: PASS en local
   (core 84.9 %, txn 97.0 %, wal 94.0 %; rustup 1.99.0 + llvm-tools-preview).
-- `cargo xtask check-specs`: 216 specs (211 implemented + 5 proposed), 211 `real` + 5 `stub`, 0 `placeholder`.
+- `cargo xtask check-specs`: 216 specs (212 implemented + 4 proposed), 212 `real` + 4 `stub`, 0 `placeholder`.
 - `cargo xtask mutation-score`: 85,71 % sobre el run parcial de `segmented_wal`
   (objetivo 85 %); fixture 1/3 -> exit 1.
 
 ## 10. Cierre de stubs y propuestas (2026-11-03)
 
-Estado 2026-12-02: **216 specs (211 `implemented` + 5 `proposed`), 211 `real` + 5 `stub`,
+Estado 2026-12-02: **216 specs (212 `implemented` + 4 `proposed`), 212 `real` + 4 `stub`,
 0 `placeholder`**, 0 codigo sin implementar (audit: 0
 `todo!`/`unimplemented!`, 707 ACs trazados).
 

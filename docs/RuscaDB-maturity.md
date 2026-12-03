@@ -12,10 +12,10 @@
 
 | Métrica | Valor |
 |---|---|
-| Specs | **216** (211 `implemented`, 5 `proposed`) |
+| Specs | **216** (212 `implemented`, 4 `proposed`) |
 | ACs | **676** (46 specs con 1 AC; 68 con ≤2) |
-| Madurez declarada | **211 `real` + 5 `stub`**, 0 sin `maturity` |
-| Suite completa | **232 suites / 1325 tests / 0 fallos / 21 ignorados** (`-j 2`) |
+| Madurez declarada | **212 `real` + 4 `stub`**, 0 sin `maturity` |
+| Suite completa | **233 suites / 1329 tests / 0 fallos / 17 ignorados** (`-j 2`) |
 | Benchmarks | **3 micro** + tests deterministas de recall, grafos y SQL |
 | Bindings | py/node conformance con hash común + CI; wasm **14 tests** |
 | Mutación | nightly `cargo mutants --workspace` en 8 shards; gate MS ≥ 85 % (local: `gc` 85.3 %, `segmented_wal` 85.7 %) |

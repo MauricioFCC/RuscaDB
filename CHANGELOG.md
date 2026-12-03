@@ -55,8 +55,10 @@ proyecto se adhiere a [Semantic Versioning](https://semver.org/lang/es/).
   de aceptacion verdes). **HNSW bulk (SPEC-0216) implementado**:
   `insert_batch_parallel` con NN-Descent determinista por hilos, capa 0
   simetrizada, capas superiores y fallback secuencial; recall@10 0.998 vs
-  0.993 y 4 ACs verdes (objetivo de speedup 2x queda para bench release). Las
-  otras 5 specs quedan `proposed/stub` con ACs y stubs `#[ignore]`.
+  0.993 y 4 ACs verdes (objetivo de speedup 2x queda para bench release). **WASM prepared (SPEC-0215) implementado** sobre `wasm32-wasip1`:
+  `WasmSession` envuelve el `Database` real (WAL/MVCC/prepared), LRU acotada,
+  `skip_lock`/fsync sin `try_clone` para WASI y smoke real por Node WASI. Las
+  otras 4 specs quedan `proposed/stub` con ACs y stubs `#[ignore]`.
 - **Ciclo 42 (2026-12-02)**: AST completo en prepared para `SELECT` con
   joins/agregados/ventanas/set-ops/CTE/derivadas/subconsultas, DML y
   `ON CONFLICT` con `$n`/`?`; solo cae a texto si el parser no produce sentencia
