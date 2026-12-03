@@ -4442,6 +4442,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "ruscadb-wasm-wasi"
+version = "0.1.0"
+dependencies = [
+ "ruscadb",
+ "ruscadb-wasm",
+ "serde_json",
+]
+
+[[package]]
 name = "rust_decimal"
 version = "1.43.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"

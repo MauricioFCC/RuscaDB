@@ -23,6 +23,7 @@ members = [
     "crates/ruscadb-py",
     "crates/ruscadb-node",
     "crates/ruscadb-wasm",
+    "crates/ruscadb-wasm-wasi",
     "crates/ruscadb-ts",
     "crates/ruscadb",
     "crates/ruscadb-testkit",

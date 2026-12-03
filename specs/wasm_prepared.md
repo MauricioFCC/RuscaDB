@@ -6,13 +6,17 @@ maturity: real
 owner: bindings-team
 appetite_days: 12
 boundaries:
-  crates: [ruscadb-wasm, ruscadb, ruscadb-query]
+  crates: [ruscadb-wasm, ruscadb-wasm-wasi, ruscadb, ruscadb-query]
   files:
     - crates/ruscadb-wasm/src/lib.rs
     - crates/ruscadb-wasm/Cargo.toml
     - crates/ruscadb-wasm/src/session.rs
+    - crates/ruscadb-wasm-wasi/src/lib.rs
+    - crates/ruscadb-wasm-wasi/Cargo.toml
+    - bindings/browser/src/ruscadb.js
+    - bindings/browser/src/ruscadb-worker.js
+    - bindings/browser/src/idb.js
     - crates/ruscadb/src/prepared_api.rs
-    - bindings/wasm/ruscadb.d.ts
   out_of_scope:
     - persistencia de sesiones entre pestañas o workers
     - red, servidor o protocolo pgwire

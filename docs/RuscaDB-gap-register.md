@@ -212,7 +212,7 @@ nightly ya están cerrados (>= 85 %). Detalle y fuentes:
 
 - `cargo fmt --all -- --check`: OK.
 - `cargo clippy --workspace --all-targets --all-features -- -D warnings`: OK.
-- `cargo test --workspace --all-features -j 2`: ultimo run completo 233 suites,
+- `cargo test --workspace --all-features -j 2`: ultimo run completo 234 suites,
   1329 tests, 0 fallos, 17 ignorados.
 - `cargo xtask trace`: 738 AC trazados.
 - `cargo xtask contract`: OK.

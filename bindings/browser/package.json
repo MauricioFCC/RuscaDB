@@ -1,0 +1,16 @@
+{
+  "name": "@ruscadb/browser",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "RuscaDB en navegador: reactor WASI + shim + VFS IndexedDB.",
+  "scripts": {
+    "test": "node test/reactor.test.mjs && node test/idb.test.mjs"
+  },
+  "dependencies": {
+    "@bjorn3/browser_wasi_shim": "^0.4.2"
+  },
+  "devDependencies": {
+    "fake-indexeddb": "^6.2.4"
+  }
+}

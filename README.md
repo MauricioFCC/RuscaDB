@@ -218,8 +218,9 @@ flowchart TB
 
 - Optional encryption at rest (AEAD XChaCha20-Poly1305; Argon2id KDF) for the
   WAL and the blob store; see [`specs/encrypted_at_rest.md`](specs/encrypted_at_rest.md).
-- `unsafe` is only allowed in `ruscadb-ffi`, with a per-crate budget and a
-  `// SAFETY:` justification on every block. Every other crate is
+- `unsafe` is only allowed in `ruscadb-ffi` and the minimal WASI ABI
+  (`ruscadb-wasm-wasi`), with a per-crate budget and a `// SAFETY:`
+  justification on every block. Every other crate is
   `#![forbid(unsafe_code)]`.
 - Supply chain: `cargo-deny`, `cargo-audit`, CycloneDX SBOM and gitleaks.
 - Operations runbook (open/lock, schema migrations, backup & restore, key

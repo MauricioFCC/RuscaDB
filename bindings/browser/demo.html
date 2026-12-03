@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>RuscaDB en navegador</title>
+    <style>
+      body { font-family: system-ui, sans-serif; max-width: 760px; margin: 2rem auto; padding: 0 1rem; }
+      textarea { width: 100%; min-height: 5rem; font-family: ui-monospace, monospace; }
+      button { margin: .25rem .25rem .25rem 0; padding: .5rem .8rem; }
+      pre { background: #111; color: #eaeaea; padding: 1rem; overflow: auto; min-height: 6rem; }
+    </style>
+  </head>
+  <body>
+    <h1>RuscaDB · navegador puro</h1>
+    <p>
+      Motor completo en <code>wasm32-wasip1</code>, shim WASI en JS y VFS
+      persistente en IndexedDB. Sin servidor de base de datos.
+    </p>
+    <button id="init">Abrir</button>
+    <button id="seed">Crear tabla + insertar</button>
+    <button id="query">SELECT preparado</button>
+    <pre id="out">Listo.</pre>
+    <script type="module">
+      import { RuscaDB } from "./src/ruscadb.js";
+
+      const out = document.querySelector("#out");
+      const wasmUrl = new URL(
+        "../../target/wasm-wasip1/wasm32-wasip1/debug/ruscadb_wasm_wasi.wasm",
+        document.baseURI,
+      ).href;
+      let db = null;
+
+      const log = (value) => {
+        out.textContent =
+          typeof value === "string" ? value : JSON.stringify(value, null, 2);
+      };
+
+      document.querySelector("#init").onclick = async () => {
+        try {
+          db = await RuscaDB.open({ wasmUrl });
+          log("Base abierta y persistida en IndexedDB.");
+        } catch (error) {
+          log(String(error));
+        }
+      };
+
+      document.querySelector("#seed").onclick = async () => {
+        if (!db) return log("Abre la base primero.");
+        try {
+          await db.createTable("demo", [
+            { name: "id", type: "int" },
+            { name: "name", type: "text" },
+          ]);
+        } catch (error) {
+          // La tabla puede existir en una recarga; se ignora.
+          console.warn(error);
+        }
+        const insert = await db.prepare(
+          "INSERT INTO demo (id, name) VALUES ($1, $2)",
+        );
+        const result = await db.execute(insert.id, [
+          { type: "int", value: 1 },
+          { type: "text", value: "navegador" },
+        ]);
+        log(result);
+      };
+
+      document.querySelector("#query").onclick = async () => {
+        if (!db) return log("Abre la base primero.");
+        const select = await db.prepare(
+          "SELECT * FROM demo WHERE id = $1",
+        );
+        log(await db.execute(select.id, [{ type: "int", value: 1 }]));
+      };
+    </script>
+  </body>
+</html>

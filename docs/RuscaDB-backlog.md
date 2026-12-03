@@ -121,7 +121,7 @@ quede solo en los research docs:
 | Prepared statements en C-ABI | Implementado (SPEC-0211): prepare/execute_prepared/free + LRU 128, params tipados y wrappers Python/Node | Medio | paridad engine↔drivers (WASM stateless, fuera) |
 | Escritura por lotes / transacciones | Implementado (SPEC-0212): `begin` + `insert_batch` + JSONL spill + Arrow + HNSW `insert_batch`; un commit/build por lote | Alto | inserciones masivas |
 | JOIN de 3+ tablas y no-equi | Diferida | Alto | demanda real; hoy 2 tablas + igualdad |
-| WASM prepared | Implementado (SPEC-0215): `WasmSession` sobre `Database` real en `wasm32-wasip1`, LRU y 4 ACs | Alto | `wasm-opt`/release y VFS IndexedDB opcional |
+| WASM prepared | Implementado (SPEC-0215): motor real en host, `wasm32-wasip1` y navegador (reactor + shim + IndexedDB), LRU y 4 ACs | Alto | `wasm-opt`/release |
 | HNSW paralelo/NN-descent | Implementado (SPEC-0216): `insert_batch_parallel` con NN-Descent determinista, fallback secuencial y 4 ACs | Alto | bench release para objetivo 2x |
 | Arrow Flight / Flight SQL | SPEC-0219 `proposed/stub` | Alto | RPC de red opt-in + TLS fail-closed |
 | Auditor?a PQC externa | SPEC-0221 `proposed/stub` | Medio | auditor independiente + remediaci?n |
