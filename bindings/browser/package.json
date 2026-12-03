@@ -7,9 +7,6 @@
   "scripts": {
     "test": "node test/reactor.test.mjs && node test/idb.test.mjs"
   },
-  "dependencies": {
-    "@bjorn3/browser_wasi_shim": "^0.4.2"
-  },
   "devDependencies": {
     "fake-indexeddb": "^6.2.4"
   }

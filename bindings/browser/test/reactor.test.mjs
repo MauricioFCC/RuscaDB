@@ -9,7 +9,7 @@ import {
   OpenFile,
   ConsoleStdout,
   PreopenDirectory,
-} from "@bjorn3/browser_wasi_shim";
+} from "../vendor/browser_wasi_shim/index.js";
 import { clearFiles, loadFiles, saveFiles } from "../src/idb.js";
 
 const wasmUrl =

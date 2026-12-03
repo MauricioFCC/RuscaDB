@@ -4,7 +4,7 @@ Motor relacional completo de RuscaDB dentro de un `.wasm`, sin servidor:
 
 - `ruscadb-wasm-wasi` compila un **reactor WASI** (`cdylib`) con ABI C
   (`rdb_alloc`/`rdb_call`/`rdb_free`).
-- `@bjorn3/browser_wasi_shim` implementa `wasi_snapshot_preview1` en JS.
+- `vendor/browser_wasi_shim` (MIT/Apache, c?digo vendorizado) implementa `wasi_snapshot_preview1` en JS; el demo no necesita bundler.
 - El VFS es un `PreopenDirectory("/tmp")` en memoria; cada operación se
   persiste en **IndexedDB** (`ruscadb.data`, `.wal`, `.manifest.json`, etc.).
 - `RuscaDB` ejecuta el reactor en un **Web Worker** y expone
@@ -40,7 +40,7 @@ insertar** usa un `INSERT` preparado; **SELECT preparado** consulta por `$1`.
 
 ```bash
 cd bindings/browser
-npm install
+npm install   # solo fake-indexeddb para los tests
 npm test
 ```
 

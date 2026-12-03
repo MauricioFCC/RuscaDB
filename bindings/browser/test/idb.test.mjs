@@ -1,6 +1,6 @@
 // Test unitario de la persistencia IndexedDB del VFS (sin navegador).
 import "fake-indexeddb/auto";
-import { File } from "@bjorn3/browser_wasi_shim";
+import { File } from "../vendor/browser_wasi_shim/index.js";
 import { clearFiles, loadFiles, saveFiles } from "../src/idb.js";
 
 const files = new Map([

@@ -5,7 +5,7 @@ import {
   OpenFile,
   ConsoleStdout,
   PreopenDirectory,
-} from "@bjorn3/browser_wasi_shim";
+} from "../vendor/browser_wasi_shim/index.js";
 import { loadFiles, saveFiles } from "./idb.js";
 
 const DB_PATH = "/tmp/ruscadb.data";

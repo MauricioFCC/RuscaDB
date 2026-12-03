@@ -59,7 +59,8 @@ proyecto se adhiere a [Semantic Versioning](https://semver.org/lang/es/).
   navegador puro: `WasmSession` envuelve el `Database` real (WAL/MVCC/prepared),
   LRU acotada, `skip_lock`/fsync sin `try_clone`; reactor WASI
   (`ruscadb-wasm-wasi`) + shim `@bjorn3/browser_wasi_shim` + VFS IndexedDB en
-  `bindings/browser` con demo y tests de recarga. Las otras 4 specs quedan
+  `bindings/browser` con demo, shim vendorizado y tests de recarga; demo validada
+  en Chromium real (SELECT preparado persiste tras reload). Las otras 4 specs quedan
   `proposed/stub` con ACs y stubs `#[ignore]`.
 - **Ciclo 42 (2026-12-02)**: AST completo en prepared para `SELECT` con
   joins/agregados/ventanas/set-ops/CTE/derivadas/subconsultas, DML y

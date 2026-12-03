@@ -505,6 +505,7 @@ cargo test -p ruscadb-wasm --features engine   4/4 AC-0215 verdes
 cargo check -p ruscadb-wasm --target wasm32-wasip1 --features engine   OK
 node --no-warnings scripts/wasi_smoke.mjs ...  WASI_PREPARED_ROWS=1
 cd bindings/browser && npm test              BROWSER_SHIM_PREPARED_ROWS=1 + IDB reload
+browser integrado (demo servida)             SELECT preparado row_count=1 y persiste tras reload
 cargo xtask contract                          OK
 cargo xtask check-architecture / check-unsafe OK
 python scripts/check_ci_config.py             OK (incluye conformance ubuntu+windows)
