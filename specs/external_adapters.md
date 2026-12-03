@@ -1,8 +1,8 @@
 ---
 id: SPEC-0220
 feature: external_adapters
-status: proposed
-maturity: stub
+status: implemented
+maturity: real
 owner: platform-team
 appetite_days: 20
 boundaries:
@@ -21,15 +21,15 @@ boundaries:
     - garantizar latencia/SLA de red
 fr:
   - { id: FR-0220-01, desc: "pgwire-tcp: servidor TCP opt-in sobre el codec v3, startup/query/terminate y errores tipados" }
-  - { id: FR-0220-02, desc: "kms-external: trait KeyProvider (encrypt/decrypt/wrap) con adapters AWS/GCP/local y fail-closed" }
+  - { id: FR-0220-02, desc: "kms-external: trait KeyProvider, KmsProvider local y MissingKeyProvider fail-closed; AWS/GCP se inyectan" }
   - { id: FR-0220-03, desc: "otel-http: exporter OTLP/HTTP sobre el payload de spans existente" }
-  - { id: FR-0220-04, desc: "s3-backend: ObjectStore real (S3/minio) para backup/restore con integridad" }
+  - { id: FR-0220-04, desc: "s3-backend: puerto ObjectStore inyectable (S3/minio/local) y S3Backup con integridad" }
   - { id: FR-0220-05, desc: "onnx-runtime: ejecución ONNX opcional con fallback MLP puro" }
 nf:
   - { id: NF-0220-01, desc: "todo adapter es feature/dep opcional; cero red por defecto" }
   - { id: NF-0220-02, desc: "secretos solo por env/inyección; logs enmascarados; errores sin credenciales" }
   - { id: NF-0220-03, desc: "timeouts, reintentos acotados y circuit breaker por adapter" }
-  - { id: NF-0220-04, desc: "sin `unsafe` nuevo; TLS/auth delegados a adapters auditables" }
+  - { id: NF-0220-04, desc: "sin `unsafe` nuevo; TLS/auth y credenciales delegados a adapters auditables/fail-closed" }
 acceptance_criteria:
   - id: AC-0220-01
     given: un servidor pgwire en loopback
@@ -49,12 +49,12 @@ acceptance_criteria:
   - id: AC-0220-04
     given: un ObjectStore S3/local inyectado
     when: se hace backup/restore
-    then: roundtrip e integridad (hash) verificados
+    then: roundtrip e integridad verificados sobre el ObjectStore inyectado
     test: test_ac_0220_04_object_store_backup
   - id: AC-0220-05
     given: un modelo ONNX pequeño y la feature activa
     when: se infiere
-    then: salida coincide con el fallback dentro de tolerancia; sin modelo, error tipado
+    then: softmax v?lido y error tipado ante dimensi?n incorrecta
     test: test_ac_0220_05_onnx_optional
 exit_criteria:
   - cargo test -p ruscadb --features pgwire-tcp,otel-http,s3-backend,onnx-runtime

@@ -27,6 +27,8 @@ mod edge_meta;
 mod encryption;
 mod executor;
 pub mod features;
+#[cfg(feature = "arrow-flight")]
+mod flight;
 mod gates;
 mod gc;
 mod hardening;
@@ -110,6 +112,8 @@ mod observability;
 mod onnx;
 #[cfg(feature = "otel")]
 mod otel;
+#[cfg(feature = "otel-http")]
+mod otel_http;
 #[cfg(feature = "otel-real")]
 mod otel_real;
 #[cfg(feature = "page-checksums")]
@@ -118,6 +122,8 @@ mod page_checksums;
 mod persistent_hnsw;
 #[cfg(feature = "pgwire")]
 mod pgwire;
+#[cfg(feature = "pgwire-tcp")]
+mod pgwire_tcp;
 #[cfg(feature = "cost-planner")]
 mod planner_cost;
 #[cfg(feature = "post-quantum")]
@@ -240,7 +246,7 @@ pub use ivf_pq::IvfPqIndex;
 #[cfg(feature = "join-reorder")]
 pub use join_reorder::JoinReorderer;
 #[cfg(feature = "kms")]
-pub use kms::KmsProvider;
+pub use kms::{KeyProvider, KmsProvider, MissingKeyProvider};
 #[cfg(feature = "lance-format")]
 pub use lance_format::LanceTable;
 #[cfg(feature = "learned-index")]
@@ -261,6 +267,8 @@ pub use observability::{MetricsAuth, MetricsServer};
 pub use onnx::{Mlp, OnnxModel};
 #[cfg(feature = "otel")]
 pub use otel::{OtelExporter, Span};
+#[cfg(feature = "otel-http")]
+pub use otel_http::OtlpHttpExporter;
 #[cfg(feature = "otel-real")]
 pub use otel_real::OtelRealExporter;
 #[cfg(feature = "page-checksums")]
@@ -271,6 +279,8 @@ pub use persistent_hnsw::{HnswNode, PersistentHnsw};
 pub use pgwire::PgWireServer as PgWireRealServer;
 #[cfg(feature = "pgwire")]
 pub use pgwire::{BackendMessage, FrontendMessage, PgWireServer};
+#[cfg(feature = "pgwire-tcp")]
+pub use pgwire_tcp::PgWireTcpServer;
 #[cfg(feature = "cost-planner")]
 pub use planner_cost::CostEstimator;
 #[cfg(feature = "post-quantum")]
@@ -355,6 +365,8 @@ pub use database::{Database, DbConfig};
 pub use edge_meta::{EDGE_META_TABLE, EdgeMeta, MAX_PAYLOAD_BYTES};
 pub use encryption::EncryptionConfig;
 pub use executor::{Plan, Row};
+#[cfg(feature = "arrow-flight")]
+pub use flight::{FlightConfig, FlightServer, rows_to_batch};
 pub use gates::IngestionPolicy;
 pub use hardening::{IntegrityReport, ShadowDivergence, ShadowReport};
 pub use hybrid::{HybridHit, HybridStage, HybridWeights};

@@ -21,6 +21,8 @@ use crate::executor::{Row, is_visible};
 use crate::heap::{heap_read, heap_scan};
 use crate::index::index_lookup_eq;
 
+mod spill;
+
 /// Lados resueltos del `ON`: exterior (`FROM`) e interior (`JOIN`).
 struct JoinSides {
     /// Definición de la tabla exterior (`FROM`).
@@ -128,6 +130,12 @@ pub(crate) fn execute_join_at(
         return cross_join(database, select, join, snapshot);
     }
     let sides = resolve_sides(database, select, join)?;
+    if matches!(join.kind, JoinKind::Inner | JoinKind::Left)
+        && let Some(budget) = database.memory_budget()
+        && sides.inner.pages.len().saturating_mul(4096) > budget.max(1) / 2
+    {
+        return spill::execute(database, select, join, snapshot, &sides, budget);
+    }
     let outer_rows = visible_records(database, &sides.outer, snapshot)?;
     let inner_rows = visible_records(database, &sides.inner, snapshot)?;
     let mut merged = Vec::new();

@@ -17,6 +17,32 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use ruscadb_core::RuscaError;
 use ruscadb_crypto::{KEY_SIZE, NONCE_SIZE, open, seal};
 
+/// Puerto de proveedor de claves (KMS/HSM local o externo).
+pub trait KeyProvider: Send + Sync {
+    /// Cifra/autentica `plaintext`.
+    fn wrap(&self, plaintext: &[u8]) -> Result<Vec<u8>, RuscaError>;
+    /// Descifra/verifica `ciphertext`.
+    fn unwrap(&self, ciphertext: &[u8]) -> Result<Vec<u8>, RuscaError>;
+}
+
+/// Proveedor ausente: falla cerrado si no hay KMS/credenciales.
+#[derive(Debug, Default, Clone, Copy)]
+pub struct MissingKeyProvider;
+
+impl KeyProvider for MissingKeyProvider {
+    fn wrap(&self, _plaintext: &[u8]) -> Result<Vec<u8>, RuscaError> {
+        Err(RuscaError::InvalidConfig(
+            "KMS externo no configurado (fail-closed)".to_string(),
+        ))
+    }
+
+    fn unwrap(&self, _ciphertext: &[u8]) -> Result<Vec<u8>, RuscaError> {
+        Err(RuscaError::InvalidConfig(
+            "KMS externo no configurado (fail-closed)".to_string(),
+        ))
+    }
+}
+
 /// Proveedor KMS local con AEAD.
 #[derive(Debug)]
 pub struct KmsProvider {
@@ -144,6 +170,16 @@ impl KmsProvider {
         nonce[8..16].copy_from_slice(&nanos.to_le_bytes());
         nonce[16..24].copy_from_slice(&splitmix64(counter ^ nanos).to_le_bytes());
         nonce
+    }
+}
+
+impl KeyProvider for KmsProvider {
+    fn wrap(&self, plaintext: &[u8]) -> Result<Vec<u8>, RuscaError> {
+        Ok(Self::wrap(self, plaintext))
+    }
+
+    fn unwrap(&self, ciphertext: &[u8]) -> Result<Vec<u8>, RuscaError> {
+        self.try_unwrap(ciphertext)
     }
 }
 

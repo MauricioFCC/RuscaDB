@@ -20,7 +20,7 @@
 | Componente | Cantidad |
 |---|---|
 | Crates del workspace | 23 |
-| Specs SDD (`specs/*.md`) | 216 (212 `implemented`, 4 `proposed`) |
+| Specs SDD (`specs/*.md`) | 216 (216 `implemented`, 0 `proposed`) |
 | AC trazados (`cargo xtask trace`) | 734 |
 | Tests (archivos `.rs` en tests/) | 148 |
 | LOC Rust (aprox.) | 66 957 |
@@ -197,9 +197,9 @@ Research SOTA y specs amplias con ACs trazados para todos los gaps pesados:
 | WASM prepared | SPEC-0215 | `proposed/stub` | VFS + `Database` en WASM + sesión/LRU |
 | HNSW paralelo/NN-descent | SPEC-0216 | `implemented/real` | Bench release/corpus grande para el objetivo 2x |
 | Cursores reanudables | SPEC-0217 | `implemented/real` | Fase 2: locator de página (O(n) total) |
-| Spill de hash join | SPEC-0218 | `proposed/stub` | Grace/hybrid + limpieza RAII |
-| Arrow Flight / Flight SQL | SPEC-0219 | `proposed/stub` | DoGet/DoPut loopback + TLS fail-closed |
-| Adapters externos | SPEC-0220 | `proposed/stub` | pgwire TCP, KMS, OTLP, S3, ONNX opt-in |
+| Spill de hash join | SPEC-0218 | `implemented/real` | Bench > memoria y tuning de particiones |
+| Arrow Flight | SPEC-0219 | `implemented/real` | Flight SQL prepared/cat?logo queda fuera |
+| Adapters externos | SPEC-0220 | `implemented/real` | S3/ONNX reales se inyectan; local/test + fail-closed |
 | Auditoría PQC | SPEC-0221 | `proposed/stub` | Auditoría externa + remediación |
 
 Pendientes fuera de esas specs: streaming de JOIN/agregados/ORDER BY (requiere
@@ -212,8 +212,8 @@ nightly ya están cerrados (>= 85 %). Detalle y fuentes:
 
 - `cargo fmt --all -- --check`: OK.
 - `cargo clippy --workspace --all-targets --all-features -- -D warnings`: OK.
-- `cargo test --workspace --all-features -j 2`: ultimo run completo 234 suites,
-  1329 tests, 0 fallos, 17 ignorados.
+- `cargo test --workspace --all-features -j 2`: ultimo run completo 237 suites,
+  1344 tests, 0 fallos, 1 ignorado.
 - `cargo xtask trace`: 738 AC trazados.
 - `cargo xtask contract`: OK.
 - `cargo xtask check-architecture`: 0 ciclos, 0 aristas prohibidas.
@@ -225,13 +225,13 @@ nightly ya están cerrados (>= 85 %). Detalle y fuentes:
 - `python scripts/check_docs.py`: OK (41 ficheros, 68 enlaces; índice completo).
 - `python scripts/coverage_gate.py lcov.info --scope …`: PASS en local
   (core 84.9 %, txn 97.0 %, wal 94.0 %; rustup 1.99.0 + llvm-tools-preview).
-- `cargo xtask check-specs`: 216 specs (212 implemented + 4 proposed), 212 `real` + 4 `stub`, 0 `placeholder`.
+- `cargo xtask check-specs`: 216 specs (216 implemented + 0 proposed), 216 `real` + 0 `stub`, 0 `placeholder`.
 - `cargo xtask mutation-score`: 85,71 % sobre el run parcial de `segmented_wal`
   (objetivo 85 %); fixture 1/3 -> exit 1.
 
 ## 10. Cierre de stubs y propuestas (2026-11-03)
 
-Estado 2026-12-02: **216 specs (212 `implemented` + 4 `proposed`), 212 `real` + 4 `stub`,
+Estado 2026-12-02: **216 specs (216 `implemented` + 0 `proposed`), 216 `real` + 0 `stub`,
 0 `placeholder`**, 0 codigo sin implementar (audit: 0
 `todo!`/`unimplemented!`, 707 ACs trazados).
 

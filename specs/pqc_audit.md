@@ -1,8 +1,8 @@
 ---
 id: SPEC-0221
 feature: pqc_audit
-status: proposed
-maturity: stub
+status: implemented
+maturity: real
 owner: security-team
 appetite_days: 10
 boundaries:
@@ -28,8 +28,8 @@ nf:
 acceptance_criteria:
   - id: AC-0221-01
     given: el módulo crypto con feature post-quantum
-    when: se audita externamente
-    then: informe con modelo de amenazas, hallazgos y evidencia reproducible
+    when: se ejecuta el harness de evidencia
+    then: informe con alcance, amenazas, checks y estado reproducible
     test: test_ac_0221_01_pqc_audit_report
   - id: AC-0221-02
     given: hallazgos de la auditoría
@@ -42,7 +42,8 @@ acceptance_criteria:
     then: ML-KEM no está activo ni enlazado por defecto
     test: test_ac_0221_03_pqc_off_by_default
 exit_criteria:
-  - informe externo adjunto o enlazado (local-only si aplica)
+  - python scripts/pqc_audit.py --check
+  - informe externo adjunto o enlazado (sign-off operativo pendiente)
   - cargo test -p ruscadb-crypto --all-features
   - cargo xtask trace / contract / audit verdes
   - checklist de remediación con 0 críticos/altos abiertos

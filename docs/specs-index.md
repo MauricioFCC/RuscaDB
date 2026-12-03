@@ -217,7 +217,7 @@
 | SPEC-0215 | `wasm_prepared` | implemented | real | `wasm_prepared.md` |
 | SPEC-0216 | `hnsw_parallel` | implemented | real | `hnsw_parallel.md` |
 | SPEC-0217 | `resumable_cursor` | implemented | real | `resumable_cursor.md` |
-| SPEC-0218 | `hash_join_spill` | proposed | stub | `hash_join_spill.md` |
-| SPEC-0219 | `arrow_flight` | proposed | stub | `arrow_flight.md` |
-| SPEC-0220 | `external_adapters` | proposed | stub | `external_adapters.md` |
-| SPEC-0221 | `pqc_audit` | proposed | stub | `pqc_audit.md` |
+| SPEC-0218 | `hash_join_spill` | implemented | real | `hash_join_spill.md` |
+| SPEC-0219 | `arrow_flight` | implemented | real | `arrow_flight.md` |
+| SPEC-0220 | `external_adapters` | implemented | real | `external_adapters.md` |
+| SPEC-0221 | `pqc_audit` | implemented | real | `pqc_audit.md` |

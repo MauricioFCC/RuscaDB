@@ -59,6 +59,8 @@ pub struct DbConfig {
     pub max_memory_bytes: Option<usize>,
     /// Omite el lock del sidecar `.lock` (WASI/WASM); por defecto `false`.
     pub skip_lock: bool,
+    /// Directorio base para temporales de spill de join (`None` = temp del SO).
+    pub spill_dir: Option<PathBuf>,
 }
 impl DbConfig {
     /// Crea una configuración de apertura (sin cifrado ni blob store).
@@ -79,10 +81,10 @@ impl DbConfig {
             query_timeout_ms: None,
             max_memory_bytes: None,
             skip_lock: false,
+            spill_dir: None,
         }
     }
 }
-
 /// Entrada de la caché de planes (SPEC-0203).
 #[derive(Debug, Clone)]
 pub(crate) struct CachedPlan {
@@ -91,7 +93,6 @@ pub(crate) struct CachedPlan {
     /// Época de mutaciones al planificar.
     pub(crate) epoch: u64,
 }
-
 /// Capacidad máxima de la caché de planes.
 pub(crate) const PLAN_CACHE_CAPACITY: usize = 64;
 
@@ -139,6 +140,8 @@ pub struct Database {
     pub(crate) max_result_rows: Option<usize>,
     /// Presupuesto de memoria para lotes (SPEC-0212).
     pub(crate) max_memory_bytes: Option<usize>,
+    /// Directorio base para spill de join.
+    pub(crate) spill_dir: Option<PathBuf>,
     /// Timeout de query en ms (SPEC-0189).
     pub(crate) query_timeout_ms: Option<u64>,
     /// Overlay WAL en modo cifrado (SPEC-0106): `page_id -> (lsn, offset)`.
@@ -209,7 +212,6 @@ pub struct Database {
     /// Modo solo lectura (SPEC-0109): sin lock exclusivo, escrituras rechazadas.
     read_only: bool,
 }
-
 impl Database {
     /// Abre (o crea) la base y ejecuta el recovery antes de servir I/O.
     ///
@@ -253,7 +255,6 @@ impl Database {
     pub fn open(config: DbConfig) -> Result<Self, RuscaError> {
         Self::open_with(config, false)
     }
-
     /// Abre la base en modo solo lectura (sin lock exclusivo, SPEC-0109).
     ///
     /// Permite a varios procesos leer la misma base concurrentemente mientras
@@ -263,12 +264,10 @@ impl Database {
     pub fn open_readonly(config: DbConfig) -> Result<Self, RuscaError> {
         Self::open_with(config, true)
     }
-
     /// Indica si la base se abrió en modo solo lectura (SPEC-0109).
     pub fn is_read_only(&self) -> bool {
         self.read_only
     }
-
     /// Rechaza una operación de escritura en modo solo lectura (SPEC-0109).
     pub fn ensure_writable(&self, operation: &str) -> Result<(), RuscaError> {
         if self.read_only {
@@ -345,6 +344,7 @@ impl Database {
             rows_returned: 0,
             max_result_rows: config.max_result_rows,
             max_memory_bytes: config.max_memory_bytes,
+            spill_dir: config.spill_dir,
             query_timeout_ms: config.query_timeout_ms,
             wal_overlay: HashMap::new(),
             blobs,
@@ -827,10 +827,6 @@ impl Database {
         self.max_memory_bytes
     }
 
-    /// Ruta del fichero WAL asociado a la base (SPEC-0062).
-    ///
-    /// Returns:
-    ///     La ruta del `.wal` derivada de la ruta de datos.
     pub(crate) fn wal_path(&self) -> &Path {
         &self.wal_path
     }

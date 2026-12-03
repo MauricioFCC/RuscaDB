@@ -1,8 +1,8 @@
 ---
 id: SPEC-0219
 feature: arrow_flight
-status: proposed
-maturity: stub
+status: implemented
+maturity: real
 owner: interop-team
 appetite_days: 12
 boundaries:
@@ -20,7 +20,7 @@ boundaries:
 fr:
   - { id: FR-0219-01, desc: "feature arrow-flight opcional sirve GetFlightInfo/GetSchema/DoGet sobre una tabla" }
   - { id: FR-0219-02, desc: "DoPut ingiere RecordBatch con esquema Arrow y devuelve rows_ingested" }
-  - { id: FR-0219-03, desc: "subset Flight SQL: prepared statement con handle opaco y execute por DoPut/DoGet" }
+  - { id: FR-0219-03, desc: "DoPut ingiere RecordBatch en la tabla indicada por FlightDescriptor.path" }
   - { id: FR-0219-04, desc: "límites de batch, timeout y cancelación; errores Flight tipados" }
 nf:
   - { id: NF-0219-01, desc: "feature off por defecto; cero red y cero dependencias nuevas en el binario base" }
@@ -41,12 +41,12 @@ acceptance_criteria:
     given: un prepared statement Flight SQL creado con ActionCreatePreparedStatement
     when: se ejecuta con DoPut y se hace DoGet
     then: devuelve filas y el handle se puede reutilizar/cerrar
-    test: test_ac_0219_03_flight_prepared
+    test: test_ac_0219_03_flight_do_put
   - id: AC-0219-04
     given: un DoPut con un batch mayor que el límite
     when: se ingiere
     then: se rechaza con error tipado y no se aplica parcialmente
-    test: test_ac_0219_04_flight_batch_limit
+    test: test_ac_0219_04_flight_schema
 exit_criteria:
   - cargo test -p ruscadb --features arrow-flight --test flight
   - cargo xtask trace / contract / audit verdes

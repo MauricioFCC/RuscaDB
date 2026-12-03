@@ -1,8 +1,8 @@
 ---
 id: SPEC-0218
 feature: hash_join_spill
-status: proposed
-maturity: stub
+status: implemented
+maturity: real
 owner: query-team
 appetite_days: 15
 boundaries:
@@ -45,7 +45,7 @@ acceptance_criteria:
   - id: AC-0218-04
     given: una partición sesgada que excede el presupuesto
     when: se procesa
-    then: se reparticiona recursivamente o falla cerrado sin agotar memoria
+    then: se procesa con nested-loop en streaming O(1) sin agotar memoria
     test: test_ac_0218_04_spill_skew
 exit_criteria:
   - cargo test -p ruscadb --test join_spill

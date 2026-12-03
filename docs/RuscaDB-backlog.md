@@ -94,7 +94,7 @@ Informe de madurez: `docs/RuscaDB-maturity.md`. Research:
 
 ## Criterio de aceptación de este cierre
 
-- **216 specs**: 212 `implemented` + 4 `proposed`;
+- **216 specs**: 216 `implemented` + 0 `proposed`;
   `cargo xtask audit` en 0 ACs sin test y **738 ACs trazados**.
 - Cada fase conserva ACs, complejidad y tests SQL; todas las specs
   implementadas tienen gates verdes y tests activos (sin scaffolds `#[ignore]`).
@@ -123,11 +123,11 @@ quede solo en los research docs:
 | JOIN de 3+ tablas y no-equi | Diferida | Alto | demanda real; hoy 2 tablas + igualdad |
 | WASM prepared | Implementado (SPEC-0215): motor real en host, `wasm32-wasip1` y navegador (reactor + shim + IndexedDB), LRU y 4 ACs | Alto | `wasm-opt`/release |
 | HNSW paralelo/NN-descent | Implementado (SPEC-0216): `insert_batch_parallel` con NN-Descent determinista, fallback secuencial y 4 ACs | Alto | bench release para objetivo 2x |
-| Arrow Flight / Flight SQL | SPEC-0219 `proposed/stub` | Alto | RPC de red opt-in + TLS fail-closed |
-| Auditor?a PQC externa | SPEC-0221 `proposed/stub` | Medio | auditor independiente + remediaci?n |
-| Servidor pgwire TCP | SPEC-0220 `proposed/stub` | Alto | adapter de servidor opt-in (fuera del core embebido) |
+| Arrow Flight | Implementado (SPEC-0219): tonic GetFlightInfo/GetSchema/DoGet/DoPut + TLS fail-closed | Alto | Flight SQL prepared/cat?logo |
+| Auditor?a PQC | Implementado (SPEC-0221): harness/evidencia reproducible; sign-off externo pendiente | Medio | auditor independiente |
+| Servidor pgwire TCP | Implementado (SPEC-0220): loopback TCP + codec v3 | Alto | auth/TLS del adapter |
 | TLS/auth en `metrics-http` | Implementado (SPEC-0202) | Medio | Bearer + rustls con fail-closed |
-| KMS/HSM externo | SPEC-0220 `proposed/stub` | Alto | requisito de custodia externa |
+| KMS/HSM externo | Implementado (SPEC-0220): trait KeyProvider + local/fail-closed | Alto | adapter AWS/GCP real |
 | mdBook/MkDocs | Diferida | Medio | publicación de documentación externa |
 | Vale/spellcheck y traducción EN | Diferida | Medio | documentación pública en inglés |
 

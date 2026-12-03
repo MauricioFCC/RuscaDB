@@ -55,6 +55,12 @@ tracing = { workspace = true }
 zstd = { version = "0.14", optional = true }
 # Arrow columnar (SPEC-0124, opcional).
 arrow = { version = "60", optional = true }
+# Arrow Flight (SPEC-0219, opcional).
+arrow-flight = { version = "60.2.0", optional = true }
+tonic = { version = "0.14", optional = true }
+tokio = { version = "1", features = ["rt-multi-thread", "net", "time", "macros"], optional = true }
+tokio-stream = { version = "0.1", features = ["net"], optional = true }
+futures = { version = "0.3", optional = true }
 # PostgreSQL wire protocol (SPEC-0127, opcional).
 pgwire = { version = "0.42", optional = true }
 # Métricas opcionales (SPEC-0080): solo presentes con la feature `metrics`.
@@ -159,6 +165,8 @@ ts-retention = []
 fts-scoring = []
 # SPEC-0124: engine columnar Arrow (dep opcional `arrow`).
 arrow-columnar = ["dep:arrow"]
+# SPEC-0219: servidor/cliente Arrow Flight opt-in (gRPC/tonic).
+arrow-flight = ["arrow-columnar", "dep:arrow", "dep:arrow-flight", "dep:tonic", "dep:tokio", "dep:tokio-stream", "dep:futures"]
 # SPEC-0125: IVF-PQ para vectores grandes.
 ivf-pq = []
 ivf-clustering = []
@@ -166,6 +174,10 @@ ivf-clustering = []
 otel = []
 # SPEC-0127: PostgreSQL wire protocol (pgwire real, dep opcional `pgwire`).
 pgwire-real = ["pgwire", "dep:pgwire"]
+# SPEC-0220: servidor TCP opt-in sobre el codec pgwire v3.
+pgwire-tcp = ["pgwire"]
+# SPEC-0220: exporter OTLP/HTTP plaintext (TLS por adapter).
+otel-http = ["otel-real"]
 # SPEC-0128: Checkpoint a S3 (backup/restore sobre ObjectStore).
 s3-backup = []
 # SPEC-0129: Time-travel (read as of tx_id).

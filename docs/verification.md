@@ -493,15 +493,19 @@ el parseo de T1/T2/T3.
 ## Última verificación de cierre (2026-11-30)
 
 ```text
-cargo test --workspace --all-features -j 2   234 suites, 1329 tests, 0 fallos, 17 ignorados
+cargo test --workspace --all-features -j 2   237 suites, 1344 tests, 0 fallos, 1 ignorado
 cargo clippy --workspace --all-targets --all-features -- -D warnings   OK
 cargo fmt --all -- --check                    OK
 cargo xtask audit                             0 ACs sin test, 0 todo!/unimplemented!
-cargo xtask check-specs                       216 specs (212 impl, 0 accepted, 4 proposed)
+cargo xtask check-specs                       216 specs (216 impl, 0 accepted, 0 proposed)
 cargo xtask trace                             738 AC
 cargo test -p ruscadb --test cursor           3/3 AC-0217 verdes
 cargo test -p ruscadb-vector                  20/20 (4 AC-0216 verdes)
 cargo test -p ruscadb-wasm --features engine   4/4 AC-0215 verdes
+cargo test -p ruscadb --test join_spill        4/4 AC-0218 verdes
+cargo test -p ruscadb --test flight --features arrow-flight  4/4 AC-0219 verdes
+cargo test -p ruscadb --test adapters --features pgwire-tcp,otel-http,kms  5/5 AC-0220 verdes
+cargo test -p ruscadb-crypto --test pqc_audit  3/3 AC-0221 verdes
 cargo check -p ruscadb-wasm --target wasm32-wasip1 --features engine   OK
 node --no-warnings scripts/wasi_smoke.mjs ...  WASI_PREPARED_ROWS=1
 cd bindings/browser && npm test              BROWSER_SHIM_PREPARED_ROWS=1 + IDB reload
