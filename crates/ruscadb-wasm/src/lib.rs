@@ -50,7 +50,6 @@ pub fn parse_query_json(sql: &str) -> String {
         Err(error) => error_json(&error.to_string()),
     }
 }
-
 /// Busca los `k` vecinos más cercanos de `query_json` en `corpus_json`.
 ///
 /// Usa distancia euclídea (L2) mediante [`ruscadb_vector::distance`].
@@ -77,7 +76,6 @@ pub fn vector_search_json(corpus_json: &str, query_json: &str, k: usize) -> Stri
         Err(error) => error_json(&error),
     }
 }
-
 /// Busca `query` en `docs_json` con BM25 y devuelve los mejores documentos.
 ///
 /// Args:
@@ -106,7 +104,6 @@ pub fn text_search_json(docs_json: &str, query: &str, k: usize) -> String {
     let hits = ranked_hits(&index.search(query, k), &labels);
     json!({ "ok": true, "hits": hits }).to_string()
 }
-
 /// Sella `plaintext_hex` con AEAD XChaCha20-Poly1305 y un nonce fresco.
 ///
 /// Args:
@@ -134,7 +131,6 @@ pub fn seal_json(key_hex: &str, plaintext_hex: &str) -> String {
     })
     .to_string()
 }
-
 /// Abre un ciphertext sellado con [`seal_json`] verificando el tag AEAD.
 ///
 /// Args:
@@ -162,7 +158,6 @@ pub fn open_json(key_hex: &str, nonce_hex: &str, ciphertext_hex: &str) -> String
         Err(error) => error_json(&error.to_string()),
     }
 }
-
 /// Serializa un [`Statement`] del IR a `serde_json::Value`.
 ///
 /// Args:
@@ -252,7 +247,6 @@ fn statement_json(statement: &Statement) -> Value {
         }),
     }
 }
-
 /// Serializa un [`Select`] a `serde_json::Value`.
 ///
 /// Args:
@@ -396,6 +390,15 @@ fn expr_json(expr: &Expr) -> Value {
             "kind": "nullif",
             "left": expr_json(left),
             "right": expr_json(right),
+        }),
+        Expr::Cast { expr, target } => json!({
+            "kind": "cast",
+            "expr": expr_json(expr),
+            "target": format!("{target:?}").to_lowercase(),
+        }),
+        Expr::Concat(items) => json!({
+            "kind": "concat",
+            "items": items.iter().map(expr_json).collect::<Vec<_>>(),
         }),
         Expr::IsNull { expr, negated } => json!({
             "kind": "is_null",

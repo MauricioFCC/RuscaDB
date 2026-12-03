@@ -355,6 +355,16 @@ fn bind_expr(expr: &Expr, params: &[ParamValue]) -> Option<Expr> {
             Box::new(bind_expr(left, params)?),
             Box::new(bind_expr(right, params)?),
         ),
+        Expr::Cast { expr, target } => Expr::Cast {
+            expr: Box::new(bind_expr(expr, params)?),
+            target: *target,
+        },
+        Expr::Concat(items) => Expr::Concat(
+            items
+                .iter()
+                .map(|item| bind_expr(item, params))
+                .collect::<Option<Vec<_>>>()?,
+        ),
         Expr::InSubquery { .. } | Expr::ScalarSubquery(_) | Expr::Exists { .. } => return None,
         Expr::Int(_)
         | Expr::Float(_)

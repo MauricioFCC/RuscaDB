@@ -177,3 +177,129 @@ fn test_ac_0220_05_onnx_optional() {
     assert!((sum - 1.0).abs() < 1e-5, "softmax no suma 1: {sum}");
     assert!(model.infer(&[0.1]).is_err());
 }
+
+#[cfg(feature = "pgwire-tcp")]
+fn send_startup(stream: &mut impl Write, user: &str) {
+    let mut startup = Vec::new();
+    startup.extend_from_slice(&0i32.to_be_bytes());
+    startup.extend_from_slice(&196_608i32.to_be_bytes());
+    startup.extend_from_slice(format!("user\0{user}\0\0").as_bytes());
+    let length = startup.len() as i32;
+    startup[0..4].copy_from_slice(&length.to_be_bytes());
+    stream.write_all(&startup).expect("startup");
+}
+
+#[cfg(feature = "pgwire-tcp")]
+fn send_password(stream: &mut impl Write, password: &str) {
+    let mut message = vec![b'p'];
+    let payload = format!("{password}\0");
+    message.extend_from_slice(&((payload.len() + 4) as i32).to_be_bytes());
+    message.extend_from_slice(payload.as_bytes());
+    stream.write_all(&message).expect("password");
+}
+
+#[cfg(feature = "pgwire-tcp")]
+fn send_query(stream: &mut impl Write, sql: &str) {
+    let mut query = vec![b'Q'];
+    let payload = format!("{sql}\0");
+    query.extend_from_slice(&((payload.len() + 4) as i32).to_be_bytes());
+    query.extend_from_slice(payload.as_bytes());
+    stream.write_all(&query).expect("query");
+    stream.write_all(&[b'X', 0, 0, 0, 4]).expect("terminate");
+}
+
+#[cfg(feature = "pgwire-tcp")]
+#[test] // @spec AC-0224-01
+fn test_ac_0224_01_pgwire_auth() {
+    use ruscadb::{PgWireAuth, PgWireTcpServer};
+
+    let dir = tempfile::tempdir().expect("dir");
+    let server = PgWireTcpServer::bind("127.0.0.1:0", setup(&dir.path().join("auth.db")))
+        .expect("bind")
+        .with_auth(PgWireAuth::new("alice", "secret"));
+    let address = server.local_addr().expect("addr");
+    let stop = server.stop_handle();
+    let handle = std::thread::spawn(move || server.serve());
+
+    let mut client = TcpStream::connect(address).expect("connect");
+    client
+        .set_read_timeout(Some(Duration::from_secs(2)))
+        .expect("timeout");
+    send_startup(&mut client, "alice");
+    let mut auth_request = [0u8; 9];
+    client.read_exact(&mut auth_request).expect("auth request");
+    assert_eq!(auth_request[0], b'R');
+    send_password(&mut client, "secret");
+    send_query(&mut client, "SELECT * FROM t");
+    let mut response = Vec::new();
+    client.read_to_end(&mut response).expect("read");
+    let text = String::from_utf8_lossy(&response);
+    assert!(text.contains("uno"), "auth no devolvi? fila: {text}");
+
+    let mut bad = TcpStream::connect(address).expect("connect bad");
+    bad.set_read_timeout(Some(Duration::from_secs(2)))
+        .expect("timeout");
+    send_startup(&mut bad, "alice");
+    let mut auth_request = [0u8; 9];
+    bad.read_exact(&mut auth_request).expect("auth request");
+    send_password(&mut bad, "incorrecto");
+    let mut denied = Vec::new();
+    bad.read_to_end(&mut denied).expect("denied");
+    assert!(!String::from_utf8_lossy(&denied).contains("uno"));
+
+    stop.store(true, Ordering::Relaxed);
+    let _ = handle.join();
+}
+
+#[cfg(feature = "pgwire-tls")]
+#[test] // @spec AC-0224-02
+fn test_ac_0224_02_pgwire_tls() {
+    use ruscadb::PgWireTcpServer;
+    use rustls::pki_types::ServerName;
+
+    let dir = tempfile::tempdir().expect("dir");
+    let cert_path =
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/tls/cert.pem");
+    let key_path =
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/tls/key.pem");
+    let server = PgWireTcpServer::bind("127.0.0.1:0", setup(&dir.path().join("tls.db")))
+        .expect("bind")
+        .with_tls(&cert_path, &key_path)
+        .expect("tls");
+    let address = server.local_addr().expect("addr");
+    let stop = server.stop_handle();
+    let handle = std::thread::spawn(move || server.serve());
+
+    let certs = rustls_pemfile::certs(&mut std::io::BufReader::new(
+        std::fs::File::open(&cert_path).expect("cert"),
+    ))
+    .collect::<Result<Vec<_>, _>>()
+    .expect("pem");
+    let mut roots = rustls::RootCertStore::empty();
+    for cert in certs {
+        roots.add(cert).expect("root");
+    }
+    let provider = std::sync::Arc::new(rustls::crypto::ring::default_provider());
+    let config = rustls::ClientConfig::builder_with_provider(provider)
+        .with_safe_default_protocol_versions()
+        .expect("versions")
+        .with_root_certificates(roots)
+        .with_no_client_auth();
+    let connection = rustls::ClientConnection::new(
+        std::sync::Arc::new(config),
+        ServerName::try_from("localhost").expect("name"),
+    )
+    .expect("client");
+    let socket = TcpStream::connect(address).expect("connect");
+    socket
+        .set_read_timeout(Some(Duration::from_secs(2)))
+        .expect("timeout");
+    let mut tls = rustls::StreamOwned::new(connection, socket);
+    send_startup(&mut tls, "test");
+    send_query(&mut tls, "SELECT * FROM t");
+    let mut response = Vec::new();
+    tls.read_to_end(&mut response).expect("read tls");
+    assert!(String::from_utf8_lossy(&response).contains("uno"));
+    stop.store(true, Ordering::Relaxed);
+    let _ = handle.join();
+}

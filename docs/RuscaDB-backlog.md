@@ -94,8 +94,8 @@ Informe de madurez: `docs/RuscaDB-maturity.md`. Research:
 
 ## Criterio de aceptación de este cierre
 
-- **216 specs**: 216 `implemented` + 0 `proposed`;
-  `cargo xtask audit` en 0 ACs sin test y **738 ACs trazados**.
+- **221 specs**: 221 `implemented` + 0 `proposed`;
+  `cargo xtask audit` en 0 ACs sin test y **752 ACs trazados**.
 - Cada fase conserva ACs, complejidad y tests SQL; todas las specs
   implementadas tienen gates verdes y tests activos (sin scaffolds `#[ignore]`).
 - Lo no aplicado sigue aquí con motivo (auditoría externa PQC, KMS/HSM,
@@ -128,6 +128,11 @@ quede solo en los research docs:
 | Servidor pgwire TCP | Implementado (SPEC-0220): loopback TCP + codec v3 | Alto | auth/TLS del adapter |
 | TLS/auth en `metrics-http` | Implementado (SPEC-0202) | Medio | Bearer + rustls con fail-closed |
 | KMS/HSM externo | Implementado (SPEC-0220): trait KeyProvider + local/fail-closed | Alto | adapter AWS/GCP real |
+| Cursores fase 2 | Implementado (SPEC-0222): RowLocator y `heap_for_each_from` | Alto | Bench de tablas grandes |
+| Spill RIGHT/FULL | Implementado (SPEC-0223): matched set + skew | Alto | Bench > memoria |
+| pgwire auth/TLS | Implementado (SPEC-0224): password + rustls | Alto | SCRAM/OIDC |
+| CAST/CONCAT | Implementado (SPEC-0225): INT/FLOAT/TEXT/BOOL + concatenaci?n | Medio | Formato/decimal |
+| ORDER BY top-k streaming | Implementado (SPEC-0226): O(offset+limit) memoria | Medio | ORDER BY sin LIMIT con spill |
 | mdBook/MkDocs | Diferida | Medio | publicación de documentación externa |
 | Vale/spellcheck y traducción EN | Diferida | Medio | documentación pública en inglés |
 

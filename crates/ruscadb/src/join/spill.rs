@@ -8,20 +8,20 @@
 //!
 //! El directorio temporal se elimina con RAII incluso si la query falla.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::fs::{File, OpenOptions};
 use std::hash::{Hash, Hasher};
 use std::io::{BufReader, BufWriter, Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use ruscadb_core::{Record, RuscaError};
+use ruscadb_core::{Record, RecordId, RuscaError};
 use ruscadb_query::{JoinKind, Select};
 use ruscadb_txn::Snapshot;
 
 use super::{
     JoinKey, JoinSides, apply_join_filter_and_sort, join_key, join_value, keys_equal,
-    merge_outer_only, merge_rows, project_all,
+    merge_inner_only, merge_outer_only, merge_rows, project_all,
 };
 use crate::database::Database;
 use crate::executor::{Row, is_visible};
@@ -131,6 +131,7 @@ pub(super) fn execute(
             )?)
         };
         let mut visit_error = None;
+        let mut inner_matched: HashSet<RecordId> = HashSet::new();
         for_each_record(&outer_paths[partition], |outer| {
             let key_value = join_value(&sides.outer, &sides.outer_column, outer);
             let key = join_key(&key_value);
@@ -141,6 +142,7 @@ pub(super) fn execute(
                 {
                     for inner in candidates {
                         merged.push(merge_rows(sides, outer, inner));
+                        inner_matched.insert(inner.id);
                         matched = true;
                     }
                 }
@@ -151,6 +153,7 @@ pub(super) fn execute(
                     let candidate = join_value(&sides.inner, &sides.inner_column, inner);
                     if keys_equal(&key_value, &candidate) {
                         merged.push(merge_rows(sides, outer, inner));
+                        inner_matched.insert(inner.id);
                         matched = true;
                     }
                     Ok(true)
@@ -163,13 +166,36 @@ pub(super) fn execute(
                     return Ok(false);
                 }
             }
-            if !matched && join.kind == JoinKind::Left {
+            if !matched && matches!(join.kind, JoinKind::Left | JoinKind::Full) {
                 merged.push(merge_outer_only(sides, outer));
             }
             Ok(true)
         })?;
         if let Some(error) = visit_error {
             return Err(error);
+        }
+        if matches!(join.kind, JoinKind::Right | JoinKind::Full) {
+            if let Some(map) = &inner_map {
+                for inner in map.values().flatten() {
+                    if !inner_matched.contains(&inner.id) {
+                        merged.push(merge_inner_only(sides, inner));
+                    }
+                }
+            } else {
+                let mut emit_error = None;
+                let result = for_each_record(inner_path, |inner| {
+                    if !inner_matched.contains(&inner.id) {
+                        merged.push(merge_inner_only(sides, inner));
+                    }
+                    Ok(true)
+                });
+                if let Err(error) = result {
+                    emit_error = Some(error);
+                }
+                if let Some(error) = emit_error {
+                    return Err(error);
+                }
+            }
         }
     }
     let merged = apply_join_filter_and_sort(&merged, select)?;

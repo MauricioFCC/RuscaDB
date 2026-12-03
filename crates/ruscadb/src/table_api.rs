@@ -26,6 +26,7 @@ use crate::database::Database;
 use crate::edge_meta::{
     EDGE_META_TABLE, edge_key, edge_meta_scalars, lookup_edge_meta, parse_payload,
 };
+use crate::executor::topk::{TopK, order_value};
 use crate::executor::{
     Plan, Row, VirtualTable, execute_select_at_ctx, filter_selectivity, full_scan_warning,
     is_visible, keeps_row, materialize_subqueries_ctx, plan_for, project_row, scan_cost,
@@ -34,24 +35,6 @@ use crate::executor::{
 use crate::heap::{blank_slotted_page, heap_for_each, heap_insert, heap_scan};
 use crate::index::index_insert;
 use crate::indexes::TableIndexes;
-
-/// Indica si un filtro contiene `MATCH` en cualquier nivel lógico.
-///
-/// Args:
-///     expression: Filtro `WHERE` (opcional).
-///
-/// Returns:
-///     `true` si hay un `MATCH` bajo `AND`/`OR`/`NOT`.
-fn has_match(expression: Option<&Expr>) -> bool {
-    match expression {
-        Some(Expr::Match { .. }) => true,
-        Some(Expr::And(left, right) | Expr::Or(left, right)) => {
-            has_match(Some(left)) || has_match(Some(right))
-        }
-        Some(Expr::Not(inner)) => has_match(Some(inner)),
-        _ => false,
-    }
-}
 
 impl Database {
     /// Crea una tabla con su esquema y reserva su primera página de heap.
@@ -580,7 +563,7 @@ impl Database {
                 ),
             });
         };
-        Self::reject_non_streamable(&select)?;
+        crate::executor::streaming::reject_non_streamable(&select)?;
         let snapshot = self.snapshot();
         let catalog = Catalog::load(self)?;
         let table = catalog.get(&select.from)?.clone();
@@ -598,77 +581,50 @@ impl Database {
             .min(self.max_result_rows.unwrap_or(usize::MAX));
         let budget = self.query_budget();
         let mut pending_offset = select.offset.unwrap_or(0) as usize;
+        let order_offset = pending_offset;
         let mut delivered = 0usize;
         let mut scanned = 0u64;
+        let order_by = select.order_by.clone();
+        let top_limit = if order_by.is_some() {
+            pending_offset.saturating_add(limit)
+        } else {
+            0
+        };
+        let mut top = TopK::new(top_limit, order_by.as_ref().is_some_and(|order| order.desc));
         heap_for_each(self, &table, |_locator, record| {
             budget.check(scanned)?;
             scanned += 1;
             if !is_visible(&snapshot, &record) || !keeps_row(&table, filter.as_ref(), &record)? {
                 return Ok(true);
             }
-            if pending_offset > 0 {
+            if order_by.is_none() && pending_offset > 0 {
                 pending_offset -= 1;
                 return Ok(true);
             }
-            if delivered >= limit {
+            if order_by.is_none() && delivered >= limit {
                 return Ok(false);
             }
             let row = project_row(&table, &select.projection, &record.scalars)?;
+            if let Some(order) = &order_by {
+                let key = order_value(&record.scalars, &order.column);
+                top.push(key, row);
+                return Ok(true);
+            }
             delivered += 1;
             visit(&row)
         })?;
+        if order_by.is_some() {
+            for row in top.into_rows(order_offset, limit) {
+                if !visit(&row)? {
+                    break;
+                }
+                delivered += 1;
+            }
+        }
         let nanos = started.elapsed().as_nanos() as u64;
         self.note_execution(delivered, nanos);
         self.note_audit("execute_stream", query);
         Ok(delivered)
-    }
-
-    /// Rechaza las formas que requieren materializar el resultado.
-    ///
-    /// Args:
-    ///     select: Consulta analizada.
-    ///
-    /// Returns:
-    ///     `Ok(())` si el streaming puede resolverla fila a fila.
-    ///
-    /// Errors:
-    ///     [`RuscaError::TypeMismatch`] con la cláusula causante y la
-    ///     alternativa `execute()`.
-    pub(crate) fn reject_non_streamable(select: &Select) -> Result<(), RuscaError> {
-        let reason = if select.from_derived.is_some() {
-            Some("tabla derivada FROM (subquery)")
-        } else if select.join.is_some() {
-            Some("JOIN")
-        } else if select.knn.is_some() {
-            Some("KNN")
-        } else if select.traverse.is_some() {
-            Some("TRAVERSE")
-        } else if has_match(select.filter.as_ref()) {
-            Some("MATCH full-text")
-        } else if !select.aggregates.is_empty()
-            || !select.group_by.is_empty()
-            || !select.having.is_empty()
-        {
-            Some("agregados/GROUP BY/HAVING")
-        } else if select.order_by.is_some() {
-            Some("ORDER BY")
-        } else if select.distinct {
-            Some("DISTINCT")
-        } else if !select.windows.is_empty() {
-            Some("ventanas")
-        } else if !select.expressions.is_empty() {
-            Some("expresiones proyectadas")
-        } else if !select.paths.is_empty() {
-            Some("paths de grafo")
-        } else {
-            None
-        };
-        match reason {
-            Some(reason) => Err(RuscaError::TypeMismatch {
-                message: format!("execute_stream no soporta {reason}; materializa con execute()"),
-            }),
-            None => Ok(()),
-        }
     }
 
     /// Despacha la sentencia RQL (SELECT/INSERT/UPDATE/DELETE).
@@ -1774,6 +1730,16 @@ fn substitute_expr_vars(
         Expr::Nullif(left, right) => Expr::Nullif(
             Box::new(substitute_expr_vars(left, vars)?),
             Box::new(substitute_expr_vars(right, vars)?),
+        ),
+        Expr::Cast { expr, target } => Expr::Cast {
+            expr: Box::new(substitute_expr_vars(expr, vars)?),
+            target: *target,
+        },
+        Expr::Concat(items) => Expr::Concat(
+            items
+                .iter()
+                .map(|item| substitute_expr_vars(item, vars))
+                .collect::<Result<_, _>>()?,
         ),
         other => other.clone(),
     })

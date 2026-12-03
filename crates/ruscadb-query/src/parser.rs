@@ -1,11 +1,12 @@
 //! Parser recursive-descent de RQL sobre los tokens del lexer.
 
+mod cast;
 use crate::ast::{
-    AggFunc, Aggregate, ColumnRef, CompareOp, ConflictAction, ConflictValue, Cte, Delete, Explain,
-    Expr, FrameBound, FrameKind, FrameSpec, GraphPath, HavingCondition, Insert, JoinClause,
-    JoinKind, KnnClause, KnnMode, OnConflict, OrderBy, PathDirection, PathHop, ProjectedExpr,
-    Projection, RecordRef, RelateConflict, Select, SetOpKind, Statement, TraverseClause, Update,
-    WindowFunc, WindowItem, WindowSpec,
+    AggFunc, Aggregate, CastType, ColumnRef, CompareOp, ConflictAction, ConflictValue, Cte, Delete,
+    Explain, Expr, FrameBound, FrameKind, FrameSpec, GraphPath, HavingCondition, Insert,
+    JoinClause, JoinKind, KnnClause, KnnMode, OnConflict, OrderBy, PathDirection, PathHop,
+    ProjectedExpr, Projection, RecordRef, RelateConflict, Select, SetOpKind, Statement,
+    TraverseClause, Update, WindowFunc, WindowItem, WindowSpec,
 };
 use crate::lexer::{Keyword, Spanned, Token, tokenize};
 use crate::limits::check_depth;
@@ -1018,6 +1019,10 @@ impl Parser {
                 Some(Token::Keyword(
                     Keyword::If | Keyword::Case | Keyword::Coalesce | Keyword::Nullif
                 ))
+            ) || matches!(
+                self.peek(),
+                Some(Token::Ident(name))
+                    if name.eq_ignore_ascii_case("cast") || name.eq_ignore_ascii_case("concat")
             ) {
                 let expr = self.parse_expr()?;
                 let alias = if self.match_keyword(Keyword::As) {
@@ -1790,6 +1795,19 @@ impl Parser {
             )?;
             return Ok(Expr::ScalarSubquery(Box::new(query)));
         }
+        if let Some(Token::Ident(name)) = self.peek().cloned() {
+            if name.eq_ignore_ascii_case("cast") && self.peek_at(1) == Some(&Token::LParen) {
+                return self.parse_cast();
+            }
+            if name.eq_ignore_ascii_case("concat") && self.peek_at(1) == Some(&Token::LParen) {
+                self.advance();
+                let items = self.parse_call_list()?;
+                if items.len() < 2 {
+                    return Err(self.error("CONCAT exige al menos 2 argumentos"));
+                }
+                return Ok(Expr::Concat(items));
+            }
+        }
         let expr = match self.peek().cloned() {
             Some(Token::Keyword(Keyword::Case)) => return self.parse_case(),
             Some(Token::Keyword(Keyword::If)) => return self.parse_if(),
@@ -1897,32 +1915,6 @@ impl Parser {
             self.match_keyword(Keyword::Asc);
         }
         Ok(OrderBy { column, desc })
-    }
-
-    /// Parsea `(expr, expr, ...)` para `COALESCE`/`NULLIF`/`IN`.
-    fn parse_call_list(&mut self) -> Result<Vec<Expr>, RuscaError> {
-        self.expect_token(
-            &Token::LParen,
-            &format!("{EXPECTED_PREFIX}'(' para la lista de expresiones"),
-        )?;
-        let mut items = Vec::new();
-        if self.peek() == Some(&Token::RParen) {
-            self.advance();
-            return Ok(items);
-        }
-        loop {
-            items.push(self.parse_expr()?);
-            if self.peek() == Some(&Token::Comma) {
-                self.advance();
-            } else {
-                break;
-            }
-        }
-        self.expect_token(
-            &Token::RParen,
-            &format!("{EXPECTED_PREFIX}')' para cerrar la lista"),
-        )?;
-        Ok(items)
     }
 
     /// Parsea el vector `[v1, v2, ...]` de `KNN` (puede ser vacío).

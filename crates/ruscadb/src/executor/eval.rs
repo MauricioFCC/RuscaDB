@@ -1,6 +1,7 @@
 //! Evaluacion de expresiones, predicados y `CASE`.
 
 use super::*;
+use ruscadb_query::CastType;
 
 /// Convierte un literal del IR a `ScalarValue`.
 pub(crate) fn expr_literal(expression: &Expr) -> Option<ScalarValue> {
@@ -24,6 +25,8 @@ pub(crate) fn expr_literal(expression: &Expr) -> Option<ScalarValue> {
         | Expr::Like { .. }
         | Expr::Coalesce(_)
         | Expr::Nullif(_, _)
+        | Expr::Cast { .. }
+        | Expr::Concat(_)
         | Expr::Case { .. }
         | Expr::Match { .. }
         | Expr::DocExtract { .. }
@@ -166,6 +169,13 @@ pub(crate) fn validate_filter_columns(
             validate_filter_columns(table, left)?;
             validate_filter_columns(table, right)
         }
+        Expr::Cast { expr, .. } => validate_filter_columns(table, expr),
+        Expr::Concat(items) => {
+            for item in items {
+                validate_filter_columns(table, item)?;
+            }
+            Ok(())
+        }
         Expr::Case {
             operand,
             branches,
@@ -295,7 +305,7 @@ pub(crate) fn eval_truth(expression: &Expr, record: &Record) -> Result<Truth, Ru
             let truth = if matched { Truth::True } else { Truth::False };
             Ok(if *negated { truth.negate() } else { truth })
         }
-        Expr::Coalesce(_) | Expr::Nullif(_, _) => {
+        Expr::Coalesce(_) | Expr::Nullif(_, _) | Expr::Cast { .. } | Expr::Concat(_) => {
             scalar_truth(&eval_scalar(expression, &record.scalars)?)
         }
         Expr::Bool(flag) => Ok(if *flag { Truth::True } else { Truth::False }),
@@ -352,7 +362,9 @@ pub(crate) fn eval_operand(expression: &Expr, record: &Record) -> Result<ScalarV
         | Expr::Exists { .. }
         | Expr::Between { .. }
         | Expr::Like { .. } => Ok(truth_scalar(eval_truth(expression, record)?)),
-        Expr::Coalesce(_) | Expr::Nullif(_, _) => eval_scalar(expression, &record.scalars),
+        Expr::Coalesce(_) | Expr::Nullif(_, _) | Expr::Cast { .. } | Expr::Concat(_) => {
+            eval_scalar(expression, &record.scalars)
+        }
         Expr::Match { .. } | Expr::DocContains { .. } => Err(RuscaError::TypeMismatch {
             message: "MATCH/@> no pueden anidarse como operando".to_string(),
         }),
@@ -505,6 +517,21 @@ pub(crate) fn eval_scalar(
                 Ok(first)
             }
         }
+        Expr::Cast { expr, target } => {
+            let value = eval_scalar(expr, scalars)?;
+            cast_scalar(&value, *target)
+        }
+        Expr::Concat(items) => {
+            let mut text = String::new();
+            for item in items {
+                let value = eval_scalar(item, scalars)?;
+                if value == ScalarValue::Null {
+                    return Ok(ScalarValue::Null);
+                }
+                text.push_str(&scalar_text(&value));
+            }
+            Ok(ScalarValue::Text(text))
+        }
         Expr::Case { .. } => eval_case(expression, scalars),
         Expr::Match { .. } | Expr::DocExtract { .. } | Expr::DocContains { .. } => {
             Err(RuscaError::TypeMismatch {
@@ -551,6 +578,79 @@ pub(crate) fn eval_case(expression: &Expr, scalars: &ScalarMap) -> Result<Scalar
         None => Ok(ScalarValue::Null),
     }
 }
+/// Convierte un escalar al tipo destino de `CAST`.
+fn cast_scalar(value: &ScalarValue, target: CastType) -> Result<ScalarValue, RuscaError> {
+    if *value == ScalarValue::Null {
+        return Ok(ScalarValue::Null);
+    }
+    match target {
+        CastType::Int => match value {
+            ScalarValue::Int(number) => Ok(ScalarValue::Int(*number)),
+            ScalarValue::UInt(number) => Ok(ScalarValue::Int(*number as i64)),
+            ScalarValue::Float(number) => Ok(ScalarValue::Int(*number as i64)),
+            ScalarValue::Bool(flag) => Ok(ScalarValue::Int(i64::from(*flag))),
+            ScalarValue::Text(text) => {
+                text.trim()
+                    .parse::<i64>()
+                    .map(ScalarValue::Int)
+                    .map_err(|_| RuscaError::TypeMismatch {
+                        message: format!("CAST a INT fall?: {text:?}"),
+                    })
+            }
+            _ => Err(RuscaError::TypeMismatch {
+                message: "CAST a INT no admite este tipo".to_string(),
+            }),
+        },
+        CastType::Float => match value {
+            ScalarValue::Int(number) => Ok(ScalarValue::Float(*number as f64)),
+            ScalarValue::UInt(number) => Ok(ScalarValue::Float(*number as f64)),
+            ScalarValue::Float(number) => Ok(ScalarValue::Float(*number)),
+            ScalarValue::Bool(flag) => Ok(ScalarValue::Float(if *flag { 1.0 } else { 0.0 })),
+            ScalarValue::Text(text) => {
+                text.trim()
+                    .parse::<f64>()
+                    .map(ScalarValue::Float)
+                    .map_err(|_| RuscaError::TypeMismatch {
+                        message: format!("CAST a FLOAT fall?: {text:?}"),
+                    })
+            }
+            _ => Err(RuscaError::TypeMismatch {
+                message: "CAST a FLOAT no admite este tipo".to_string(),
+            }),
+        },
+        CastType::Text => Ok(ScalarValue::Text(scalar_text(value))),
+        CastType::Bool => match value {
+            ScalarValue::Bool(flag) => Ok(ScalarValue::Bool(*flag)),
+            ScalarValue::Int(number) => Ok(ScalarValue::Bool(*number != 0)),
+            ScalarValue::UInt(number) => Ok(ScalarValue::Bool(*number != 0)),
+            ScalarValue::Text(text) => match text.to_ascii_lowercase().as_str() {
+                "true" | "t" | "1" => Ok(ScalarValue::Bool(true)),
+                "false" | "f" | "0" => Ok(ScalarValue::Bool(false)),
+                _ => Err(RuscaError::TypeMismatch {
+                    message: format!("CAST a BOOL fall?: {text:?}"),
+                }),
+            },
+            _ => Err(RuscaError::TypeMismatch {
+                message: "CAST a BOOL no admite este tipo".to_string(),
+            }),
+        },
+    }
+}
+
+/// Texto can?nico de un escalar para `CONCAT`/`CAST AS TEXT`.
+fn scalar_text(value: &ScalarValue) -> String {
+    match value {
+        ScalarValue::Null => String::new(),
+        ScalarValue::Bool(flag) => flag.to_string(),
+        ScalarValue::Int(number) => number.to_string(),
+        ScalarValue::UInt(number) => number.to_string(),
+        ScalarValue::Float(number) => number.to_string(),
+        ScalarValue::Text(text) => text.clone(),
+        ScalarValue::Bytes(bytes) => bytes.iter().map(|byte| format!("{byte:02x}")).collect(),
+        ScalarValue::TimestampMillis(millis) => millis.to_string(),
+    }
+}
+
 /// Coincidencia `LIKE` con `%` (cualquier secuencia) y `_` (un caracter).
 ///
 /// Programacion dinamica `O(m·n)` en tiempo y memoria, con texto/patron en

@@ -176,6 +176,8 @@ otel = []
 pgwire-real = ["pgwire", "dep:pgwire"]
 # SPEC-0220: servidor TCP opt-in sobre el codec pgwire v3.
 pgwire-tcp = ["pgwire"]
+# SPEC-0224: TLS para el servidor pgwire (rustls).
+pgwire-tls = ["pgwire-tcp", "metrics-http-tls"]
 # SPEC-0220: exporter OTLP/HTTP plaintext (TLS por adapter).
 otel-http = ["otel-real"]
 # SPEC-0128: Checkpoint a S3 (backup/restore sobre ObjectStore).

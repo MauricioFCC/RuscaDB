@@ -130,7 +130,7 @@ pub(crate) fn execute_join_at(
         return cross_join(database, select, join, snapshot);
     }
     let sides = resolve_sides(database, select, join)?;
-    if matches!(join.kind, JoinKind::Inner | JoinKind::Left)
+    if join.kind != JoinKind::Cross
         && let Some(budget) = database.memory_budget()
         && sides.inner.pages.len().saturating_mul(4096) > budget.max(1) / 2
     {

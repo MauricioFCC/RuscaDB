@@ -221,3 +221,8 @@
 | SPEC-0219 | `arrow_flight` | implemented | real | `arrow_flight.md` |
 | SPEC-0220 | `external_adapters` | implemented | real | `external_adapters.md` |
 | SPEC-0221 | `pqc_audit` | implemented | real | `pqc_audit.md` |
+| SPEC-0222 | `resumable_cursor_phase2` | implemented | real | `resumable_cursor_phase2.md` |
+| SPEC-0223 | `join_spill_outer` | implemented | real | `join_spill_outer.md` |
+| SPEC-0224 | `pgwire_auth_tls` | implemented | real | `pgwire_auth_tls.md` |
+| SPEC-0225 | `sql_cast_concat` | implemented | real | `sql_cast_concat.md` |
+| SPEC-0226 | `streaming_order_by_topk` | implemented | real | `streaming_order_by.md` |

@@ -44,6 +44,10 @@ proyecto se adhiere a [Semantic Versioning](https://semver.org/lang/es/).
 
 ### Added
 
+- **Ciclo 44 (2026-12-02)**: follow-ups viables implementados: cursores fase 2
+  (SPEC-0222, `heap_for_each_from` + RowLocator), spill RIGHT/FULL (SPEC-0223),
+  pgwire auth/TLS (SPEC-0224), CAST/CONCAT (SPEC-0225) y ORDER BY top-k en
+  streaming (SPEC-0226). 14 ACs nuevos; suite 241/1358.
 - **Ciclo 43 (2026-12-02)**: research SOTA
   (`docs/research/frontier-2026-12-02-heavy-gaps.md`) y specs amplias para los
   gaps pesados: WASM prepared (SPEC-0215), HNSW paralelo/NN-descent

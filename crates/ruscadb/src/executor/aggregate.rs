@@ -456,6 +456,13 @@ pub(crate) fn infer_expr_type(
             })
         }
         Expr::Nullif(left, _) => infer_expr_type(table, left),
+        Expr::Cast { target, .. } => Ok(match target {
+            ruscadb_query::CastType::Int => ColumnType::Int,
+            ruscadb_query::CastType::Float => ColumnType::Float,
+            ruscadb_query::CastType::Text => ColumnType::Text,
+            ruscadb_query::CastType::Bool => ColumnType::Bool,
+        }),
+        Expr::Concat(_) => Ok(ColumnType::Text),
         Expr::DocExtract { .. } | Expr::DocContains { .. } => Ok(ColumnType::Text),
         Expr::Case {
             branches,

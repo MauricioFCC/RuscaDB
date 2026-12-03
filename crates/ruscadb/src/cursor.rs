@@ -13,7 +13,7 @@ use ruscadb_txn::Snapshot;
 use crate::catalog::{Catalog, TableDef};
 use crate::database::Database;
 use crate::executor::{Row, is_visible, keeps_row, materialize_subqueries_ctx, project_row};
-use crate::heap::heap_for_each;
+use crate::heap::{RowLocator, heap_for_each_from};
 use ruscadb_core::RuscaError;
 use ruscadb_query::limits::IMPLICIT_LIMIT;
 
@@ -39,6 +39,10 @@ pub struct ResultCursor {
     limit: usize,
     /// `true` cuando no quedan filas o se alcanzó el tope.
     finished: bool,
+    /// ?ltimo locator entregado (fase 2: reanudaci?n sin re-scan).
+    last: Option<RowLocator>,
+    /// `OFFSET` pendiente en el primer fetch.
+    pending_offset: usize,
 }
 
 impl std::fmt::Debug for ResultCursor {
@@ -92,7 +96,7 @@ impl Database {
                 message: format!("cursor solo admite SELECT simple; usa execute() para: {query}"),
             });
         };
-        Self::reject_non_streamable(&select)?;
+        crate::executor::streaming::reject_non_streamable(&select)?;
         let snapshot = self.snapshot();
         let catalog = Catalog::load(self)?;
         let table = catalog.get(&select.from)?.clone();
@@ -108,6 +112,7 @@ impl Database {
         let limit = usize::try_from(select.limit.unwrap_or(IMPLICIT_LIMIT))
             .unwrap_or(usize::MAX)
             .min(self.max_result_rows.unwrap_or(usize::MAX));
+        let pending_offset = select.offset.unwrap_or(0) as usize;
         self.note_audit("cursor", query);
         Ok(ResultCursor {
             query: query.to_string(),
@@ -118,6 +123,8 @@ impl Database {
             position: 0,
             limit,
             finished: limit == 0,
+            last: None,
+            pending_offset,
         })
     }
 }
@@ -175,16 +182,16 @@ impl ResultCursor {
         }
 
         let started = std::time::Instant::now();
-        let offset = self.select.offset.unwrap_or(0) as usize;
-        let skip = offset.saturating_add(self.position);
+        let start = self.last;
+        let mut pending_offset = self.pending_offset;
         let budget = database.query_budget();
-        let mut matched = 0usize;
         let mut emitted = 0usize;
+        let mut last = self.last;
         let mut scanned = 0u64;
         let mut hit_target = false;
         let mut rows: Vec<Row> = Vec::with_capacity(target);
 
-        heap_for_each(database, &self.table, |_locator, record| {
+        heap_for_each_from(database, &self.table, start, |locator, record| {
             budget.check(scanned)?;
             scanned += 1;
             if !is_visible(&self.snapshot, &record)
@@ -192,8 +199,8 @@ impl ResultCursor {
             {
                 return Ok(true);
             }
-            if matched < skip {
-                matched += 1;
+            if start.is_none() && pending_offset > 0 {
+                pending_offset -= 1;
                 return Ok(true);
             }
             if emitted >= target {
@@ -205,7 +212,7 @@ impl ResultCursor {
                 &self.select.projection,
                 &record.scalars,
             )?);
-            matched += 1;
+            last = Some(locator);
             emitted += 1;
             if emitted >= target {
                 hit_target = true;
@@ -214,6 +221,8 @@ impl ResultCursor {
             Ok(true)
         })?;
 
+        self.pending_offset = 0;
+        self.last = last;
         self.position += emitted;
         if self.position >= self.limit || (!hit_target && emitted < target) {
             self.finished = true;

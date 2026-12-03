@@ -12,7 +12,7 @@
 > - **placeholder**: no ofrece seguridad/funcionalidad real; feature off por
 >   defecto y spec en `proposed`.
 >
-> Gates verificados: clippy, fmt, trace (738 AC), contract, architecture,
+> Gates verificados: clippy, fmt, trace (752 AC), contract, architecture,
 > unsafe, CI config — todos verdes.
 
 ## 1. Inventario del repositorio
@@ -20,7 +20,7 @@
 | Componente | Cantidad |
 |---|---|
 | Crates del workspace | 23 |
-| Specs SDD (`specs/*.md`) | 216 (216 `implemented`, 0 `proposed`) |
+| Specs SDD (`specs/*.md`) | 221 (221 `implemented`, 0 `proposed`) |
 | AC trazados (`cargo xtask trace`) | 734 |
 | Tests (archivos `.rs` en tests/) | 148 |
 | LOC Rust (aprox.) | 66 957 |
@@ -115,7 +115,7 @@ existentes (page manager, HNSW, planner, TS, columnar).
 
 ### Pendiente (no bloqueante)
 
-- **Sin gaps de implementacion del core**: 216 specs `implemented`, 0 `stub`.
+- **Sin gaps de implementacion del core**: 221 specs `implemented`, 0 `stub`.
 - zstd en el formato fisico columnar (hoy ALP/FOR propios).
 - Streaming de JOIN/agregados/`ORDER BY` (cursores simples ya en SPEC-0217).
 - Adapters externos reales (S3 SigV4, KMS AWS/GCP, ONNX `ort`) y Flight SQL
@@ -189,13 +189,18 @@ Research SOTA y specs amplias con ACs trazados para todos los gaps pesados:
 
 | Gap | Spec | Estado | Siguiente paso |
 |---|---|---|---|
-| WASM prepared | SPEC-0215 | `proposed/stub` | VFS + `Database` en WASM + sesión/LRU |
+| WASM prepared | SPEC-0215 | `implemented/real` | wasm-opt/release |
 | HNSW paralelo/NN-descent | SPEC-0216 | `implemented/real` | Bench release/corpus grande para el objetivo 2x |
-| Cursores reanudables | SPEC-0217 | `implemented/real` | Fase 2: locator de página (O(n) total) |
+| Cursores fase 1 | SPEC-0217 | `implemented/real` | Fase 2 ya en SPEC-0222 |
 | Spill de hash join | SPEC-0218 | `implemented/real` | Bench > memoria y tuning de particiones |
 | Arrow Flight | SPEC-0219 | `implemented/real` | Flight SQL prepared/cat?logo queda fuera |
 | Adapters externos | SPEC-0220 | `implemented/real` | S3/ONNX reales se inyectan; local/test + fail-closed |
-| Auditoría PQC | SPEC-0221 | `proposed/stub` | Auditoría externa + remediación |
+| Auditor?a PQC | SPEC-0221 | `implemented/real` | Sign-off externo (operativo) |
+| Cursores fase 2 | SPEC-0222 | `implemented/real` | Locator de p?gina/slot |
+| Spill RIGHT/FULL | SPEC-0223 | `implemented/real` | Matched set + skew |
+| pgwire auth/TLS | SPEC-0224 | `implemented/real` | SCRAM/OIDC futuro |
+| CAST/CONCAT | SPEC-0225 | `implemented/real` | Formato/decimal futuro |
+| ORDER BY top-k streaming | SPEC-0226 | `implemented/real` | ORDER BY sin LIMIT con spill futuro |
 
 Pendientes fuera de esas specs: streaming de JOIN/agregados/ORDER BY (requiere
 operadores con estado y spill), JOIN de 3+ tablas/no-equi y subconsultas
@@ -207,9 +212,9 @@ nightly ya están cerrados (>= 85 %). Detalle y fuentes:
 
 - `cargo fmt --all -- --check`: OK.
 - `cargo clippy --workspace --all-targets --all-features -- -D warnings`: OK.
-- `cargo test --workspace --all-features -j 2`: ultimo run completo 237 suites,
-  1344 tests, 0 fallos, 1 ignorado.
-- `cargo xtask trace`: 738 AC trazados.
+- `cargo test --workspace --all-features -j 2`: ultimo run completo 241 suites,
+  1358 tests, 0 fallos, 1 ignorado.
+- `cargo xtask trace`: 752 AC trazados.
 - `cargo xtask contract`: OK.
 - `cargo xtask check-architecture`: 0 ciclos, 0 aristas prohibidas.
 - `cargo xtask check-unsafe`: OK (presupuesto 93).
@@ -220,13 +225,13 @@ nightly ya están cerrados (>= 85 %). Detalle y fuentes:
 - `python scripts/check_docs.py`: OK (41 ficheros, 68 enlaces; índice completo).
 - `python scripts/coverage_gate.py lcov.info --scope …`: PASS en local
   (core 84.9 %, txn 97.0 %, wal 94.0 %; rustup 1.99.0 + llvm-tools-preview).
-- `cargo xtask check-specs`: 216 specs (216 implemented + 0 proposed), 216 `real` + 0 `stub`, 0 `placeholder`.
+- `cargo xtask check-specs`: 221 specs (221 implemented + 0 proposed), 221 `real` + 0 `stub`, 0 `placeholder`.
 - `cargo xtask mutation-score`: 85,71 % sobre el run parcial de `segmented_wal`
   (objetivo 85 %); fixture 1/3 -> exit 1.
 
 ## 10. Cierre de stubs y propuestas (2026-11-03)
 
-Estado 2026-12-02: **216 specs (216 `implemented` + 0 `proposed`), 216 `real` + 0 `stub`,
+Estado 2026-12-02: **221 specs (221 `implemented` + 0 `proposed`), 221 `real` + 0 `stub`,
 0 `placeholder`**, 0 codigo sin implementar (audit: 0
 `todo!`/`unimplemented!`, 707 ACs trazados).
 
@@ -308,7 +313,7 @@ Pasaron a `maturity: real` en este ciclo:
 - **`cargo xtask check-specs`**: valida frontmatter (id unico, feature, status),
   `status`/`maturity` permitidos, ACs declarados con el prefijo correcto y
   `implemented` con al menos un AC. Integrado en el job `architecture` de CI.
-- **`docs/specs-index.md`**: indice generado (216 specs) con
+- **`docs/specs-index.md`**: indice generado (221 specs) con
   `cargo xtask gen-specs-index`; fuente unica para ver status y madurez.
 - Estado: **193 `implemented`**, 0 `accepted`, 0 `proposed`; madurez declarada
   **58 `real`, 0 `stub`, 0 `placeholder`**.

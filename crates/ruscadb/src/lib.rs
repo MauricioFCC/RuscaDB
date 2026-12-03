@@ -280,7 +280,7 @@ pub use pgwire::PgWireServer as PgWireRealServer;
 #[cfg(feature = "pgwire")]
 pub use pgwire::{BackendMessage, FrontendMessage, PgWireServer};
 #[cfg(feature = "pgwire-tcp")]
-pub use pgwire_tcp::PgWireTcpServer;
+pub use pgwire_tcp::{PgWireAuth, PgWireTcpServer};
 #[cfg(feature = "cost-planner")]
 pub use planner_cost::CostEstimator;
 #[cfg(feature = "post-quantum")]

@@ -17,11 +17,11 @@ mod parser;
 pub mod provider;
 
 pub use ast::{
-    AggFunc, Aggregate, ColumnRef, CompareOp, ConflictAction, ConflictValue, Cte, Delete, Explain,
-    Expr, FrameBound, FrameKind, FrameSpec, GraphPath, HavingCondition, Insert, JoinClause,
-    JoinKind, KnnClause, KnnMode, OnConflict, OrderBy, PathDirection, PathHop, ProjectedExpr,
-    Projection, RecordRef, RelateConflict, Select, SetOpKind, Statement, TraverseClause, Update,
-    WindowFunc, WindowItem, WindowSpec,
+    AggFunc, Aggregate, CastType, ColumnRef, CompareOp, ConflictAction, ConflictValue, Cte, Delete,
+    Explain, Expr, FrameBound, FrameKind, FrameSpec, GraphPath, HavingCondition, Insert,
+    JoinClause, JoinKind, KnnClause, KnnMode, OnConflict, OrderBy, PathDirection, PathHop,
+    ProjectedExpr, Projection, RecordRef, RelateConflict, Select, SetOpKind, Statement,
+    TraverseClause, Update, WindowFunc, WindowItem, WindowSpec,
 };
 pub use limits::{
     COMPLEXITY_BUDGET, DEFAULT_TIMEOUT_MILLIS, FULL_SCAN_WARN_THRESHOLD, IMPLICIT_LIMIT,
