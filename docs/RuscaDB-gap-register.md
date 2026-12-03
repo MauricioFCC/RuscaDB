@@ -115,19 +115,14 @@ existentes (page manager, HNSW, planner, TS, columnar).
 
 ### Pendiente (no bloqueante)
 
-- ~~Endpoint HTTP de scrape Prometheus~~: **cerrado** con `metrics-http`
-  (SPEC-0197): `GET /metrics`, Bearer/TLS fail-closed (SPEC-0202) y
-  `POST/otros` → 405.
-- Aplicar zstd al formato fisico de pagina columnar (hoy ALP/FOR propios).
-- Streaming de JOIN/agregados/`ORDER BY` (los cursores reanudables de `SELECT`
-  simple ya están en SPEC-0216).
-- Prepared statements solo en WASM (el C-ABI, Python y Node ya los exponen,
-  SPEC-0211); el modulo WASM es stateless y no tiene handle de motor.
-- Arrow Flight (IPC stream/file ya soportado) y adapters externos; HNSW
-  bulk/NN-Descent ya implementado en SPEC-0215.
-- ~~Reclamacion de paginas tras `DROP INDEX`/`DROP TABLE`~~: **cerrado**
-  (free-list persistida; `create_table` reutiliza).
-
+- **Sin gaps de implementacion del core**: 216 specs `implemented`, 0 `stub`.
+- zstd en el formato fisico columnar (hoy ALP/FOR propios).
+- Streaming de JOIN/agregados/`ORDER BY` (cursores simples ya en SPEC-0217).
+- Adapters externos reales (S3 SigV4, KMS AWS/GCP, ONNX `ort`) y Flight SQL
+  prepared/catalogo: puertos y fail-closed ya en SPEC-0219/0220; el adapter
+  concreto se inyecta.
+- Follow-ups sin spec dedicada y viabilidad:
+  `docs/research/frontier-2026-12-02-missing-specs.md`.
 ## 6. Mutation testing (modulos nuevos)
 
 Comando por modulo (filtra los tests del modulo para que cada mutante sea
