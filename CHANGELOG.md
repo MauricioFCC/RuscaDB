@@ -7,6 +7,15 @@ proyecto se adhiere a [Semantic Versioning](https://semver.org/lang/es/).
 
 ## [Unreleased]
 
+### Changed
+
+- **SPEC-0223 (2026-12-03)**: `FuzzyScorer` reutiliza
+  `FuzzyMatcher::levenshtein` (se elimina la copia privada de la distancia) y
+  normaliza la similitud por **caracteres** en vez de bytes UTF-8. En texto no
+  ASCII la similitud deja de quedar inflada (`café` vs `cafe` pasa de 0.80 a
+  0.75) y queda siempre en `[0, 1]`. Tests `test_ac_0223_*`; research en
+  `docs/research/frontier-2026-12-03-fts-scoring-dedupe.md`.
+
 ### Added
 
 - **SPEC-0214 (2026-12-02)**: `cargo xtask check-size` congela el tamaño de los

@@ -215,3 +215,4 @@
 | SPEC-0213 | `release_checklist` | implemented | real | `release_checklist.md` |
 | SPEC-0214 | `architecture_size_ratchet` | implemented | real | `architecture_size_ratchet.md` |
 | SPEC-0222 | `architecture_size_reduction` | proposed | placeholder | `architecture_size_reduction.md` |
+| SPEC-0223 | `fts_scoring_dedupe` | implemented | real | `fts_scoring_dedupe.md` |

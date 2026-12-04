@@ -28,13 +28,16 @@ impl FuzzyMatcher {
     }
 
     /// Similitud normalizada (0.0 a 1.0) basada en Levenshtein.
+    ///
+    /// Normaliza por **caracteres** (code points), la misma unidad que usa la
+    /// distancia, y acota el resultado a `[0, 1]`.
     pub fn similarity(a: &str, b: &str) -> f64 {
-        let max_len = a.len().max(b.len());
+        let max_len = a.chars().count().max(b.chars().count());
         if max_len == 0 {
             return 1.0;
         }
         let dist = Self::levenshtein(a, b) as f64;
-        1.0 - dist / max_len as f64
+        (1.0 - dist / max_len as f64).clamp(0.0, 1.0)
     }
 }
 
@@ -114,6 +117,19 @@ mod tests {
         assert_eq!(FuzzyMatcher::levenshtein("abc", "abc"), 0);
         assert!(FuzzyMatcher::is_fuzzy_match("hello", "hallo", 1));
         assert!((FuzzyMatcher::similarity("hello", "hello") - 1.0).abs() < 1e-9);
+    }
+
+    #[test] // @spec AC-0223-05
+    fn test_ac_0223_05_similarity_por_caracteres() {
+        // "café" son 4 caracteres (5 bytes); distancia 1 => 1 - 1/4 = 0.75.
+        let value = FuzzyMatcher::similarity("café", "cafe");
+        assert!((value - 0.75).abs() < 1e-12, "similitud = {value}");
+        assert!((FuzzyMatcher::similarity("", "") - 1.0).abs() < 1e-12);
+        assert!((FuzzyMatcher::similarity("abc", "xyz")).abs() < 1e-12);
+        for (a, b) in [("ñ", "n"), ("日本語", "日本"), ("🙂", "🙃"), ("a", "a")] {
+            let value = FuzzyMatcher::similarity(a, b);
+            assert!((0.0..=1.0).contains(&value), "{a:?} vs {b:?} => {value}");
+        }
     }
 
     #[test] // @spec AC-0117-02

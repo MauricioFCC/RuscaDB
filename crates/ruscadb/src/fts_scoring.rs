@@ -1,6 +1,8 @@
 //! Fuzzy scoring para FTS (SPEC-0123): BM25 + Levenshtein.
 
-/// Scorer fuzzy que combina BM25 con distancia de ediciÃ³n.
+use crate::fts_advanced::FuzzyMatcher;
+
+/// Scorer fuzzy que combina BM25 con distancia de edición.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct FuzzyScorer;
 
@@ -8,16 +10,16 @@ impl FuzzyScorer {
     /// Calcula un score fuzzy combinado.
     ///
     /// `bm25_score`: score BM25 del documento.
-    /// `query_term`: tÃ©rmino de bÃºsqueda.
-    /// `doc_term`: tÃ©rmino del documento.
+    /// `query_term`: término de bÃºsqueda.
+    /// `doc_term`: término del documento.
     /// `fuzzy_weight`: peso del componente fuzzy (0.0 a 1.0).
     pub fn score(bm25_score: f64, query_term: &str, doc_term: &str, fuzzy_weight: f64) -> f64 {
-        let distance = levenshtein(query_term, doc_term) as f64;
-        let max_len = query_term.len().max(doc_term.len()) as f64;
+        let distance = FuzzyMatcher::levenshtein(query_term, doc_term) as f64;
+        let max_len = query_term.chars().count().max(doc_term.chars().count()) as f64;
         let similarity = if max_len == 0.0 {
             1.0
         } else {
-            1.0 - distance / max_len
+            (1.0 - distance / max_len).clamp(0.0, 1.0)
         };
         let fuzzy_component = similarity * fuzzy_weight;
         let bm25_component = bm25_score * (1.0 - fuzzy_weight);
@@ -38,23 +40,6 @@ impl FuzzyScorer {
         scored.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap_or(std::cmp::Ordering::Equal));
         scored
     }
-}
-
-/// Distancia de Levenshtein (reutilizada de fts_advanced).
-fn levenshtein(a: &str, b: &str) -> usize {
-    let a: Vec<char> = a.chars().collect();
-    let b: Vec<char> = b.chars().collect();
-    let mut prev: Vec<usize> = (0..=b.len()).collect();
-    let mut curr = vec![0usize; b.len() + 1];
-    for (i, ca) in a.iter().enumerate() {
-        curr[0] = i + 1;
-        for (j, cb) in b.iter().enumerate() {
-            let cost = if ca == cb { 0 } else { 1 };
-            curr[j + 1] = (prev[j + 1] + 1).min(curr[j] + 1).min(prev[j] + cost);
-        }
-        std::mem::swap(&mut prev, &mut curr);
-    }
-    prev[b.len()]
 }
 
 #[cfg(test)]
@@ -79,5 +64,70 @@ mod tests {
         ];
         let ranking = FuzzyScorer::rank(&docs, "hello", 0.3);
         assert_eq!(ranking[0].0, 0, "documento exacto debe ser primero");
+    }
+
+    /// AC-0223-01: el comportamiento ASCII previo no cambia.
+    #[test] // @spec AC-0223-01
+    fn test_ac_0223_01_ascii_intacto() {
+        let exact = FuzzyScorer::score(1.0, "hello", "hello", 1.0);
+        assert!((exact - 1.0).abs() < 1e-12, "exacto = {exact}");
+        let fuzzy = FuzzyScorer::score(0.0, "hello", "hallo", 1.0);
+        assert!((fuzzy - 0.8).abs() < 1e-12, "fuzzy = {fuzzy}");
+        assert!(exact > fuzzy);
+    }
+
+    /// AC-0223-02: la similitud normaliza por caracteres, no por bytes.
+    #[test] // @spec AC-0223-02
+    fn test_ac_0223_02_unicode_por_caracteres() {
+        // "café" son 4 caracteres (5 bytes); distancia 1 => 1 - 1/4 = 0.75.
+        let value = FuzzyScorer::score(0.0, "café", "cafe", 1.0);
+        assert!((value - 0.75).abs() < 1e-12, "similitud = {value}");
+        // Misma longitud en caracteres, distinta en bytes.
+        let accented = FuzzyScorer::score(0.0, "año", "ano", 1.0);
+        assert!(
+            (accented - 2.0 / 3.0).abs() < 1e-12,
+            "similitud = {accented}"
+        );
+    }
+
+    /// AC-0223-03: la similitud queda siempre en `[0, 1]`.
+    #[test] // @spec AC-0223-03
+    fn test_ac_0223_03_similitud_acotada() {
+        let pairs = [
+            ("", ""),
+            ("abc", ""),
+            ("", "abc"),
+            ("abc", "xyz"),
+            ("ñ", "n"),
+            ("日本語", "日本"),
+            ("🙂", "🙃"),
+            ("hello", "hello"),
+        ];
+        for (query, doc) in pairs {
+            let similarity = FuzzyScorer::score(0.0, query, doc, 1.0);
+            assert!(
+                (0.0..=1.0).contains(&similarity),
+                "{query:?} vs {doc:?} => {similarity}"
+            );
+        }
+        assert!((FuzzyScorer::score(0.0, "", "", 1.0) - 1.0).abs() < 1e-12);
+        assert!((FuzzyScorer::score(0.0, "abc", "abc", 1.0) - 1.0).abs() < 1e-12);
+        assert!((FuzzyScorer::score(0.0, "abc", "xyz", 1.0)).abs() < 1e-12);
+    }
+
+    /// AC-0223-04: no queda una copia local de la distancia.
+    #[test] // @spec AC-0223-04
+    fn test_ac_0223_04_sin_copia_local() {
+        let source = include_str!("fts_scoring.rs");
+        let local_fn = concat!("fn ", "levenshtein");
+        assert!(
+            !source.contains(local_fn),
+            "fts_scoring no debe definir su propia distancia"
+        );
+        let shared = concat!("FuzzyMatcher::", "levenshtein");
+        assert!(
+            source.contains(shared),
+            "debe reutilizar la distancia de fts_advanced"
+        );
     }
 }
