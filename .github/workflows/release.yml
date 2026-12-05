@@ -55,7 +55,7 @@ jobs:
       - name: SBOM (CycloneDX)
         run: python scripts/generate_sbom.py --output sbom/ruscadb-sbom-cyclonedx.json
       - name: Upload SBOM
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: sbom-cyclonedx
           path: sbom/ruscadb-sbom-cyclonedx.json
@@ -123,7 +123,7 @@ jobs:
           cd dist
           sha256sum "ruscadb-${{ matrix.target }}" > "ruscadb-${{ matrix.target }}.sha256"
           rm "ruscadb-${{ matrix.target }}"
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@v7
         with:
           name: binary-${{ matrix.target }}
           path: dist/*
