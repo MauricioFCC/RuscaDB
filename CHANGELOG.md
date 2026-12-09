@@ -9,6 +9,15 @@ proyecto se adhiere a [Semantic Versioning](https://semver.org/lang/es/).
 
 ### Added
 
+- **SPEC-0227 (2026-12-09)**: `cargo xtask how [crate]` genera el mapa de
+  arquitectura para agentes desde `architecture.toml` (crates y aristas), las
+  specs de frontera, `size-baseline.txt` y `unsafe-allowlist.toml`. Salida
+  determinista y de solo lectura (resumen, depende de, consumido por, specs,
+  donde vive, gotchas); crate desconocida sale con codigo 2. Extraccion previa
+  de `graph.rs` y `trace.rs` para no crecer los ficheros congelados. Tests
+  `test_ac_0227_*`; research en
+  `docs/research/frontier-2026-12-09-poteto-methods.md`.
+
 - **SPEC-0214 (2026-12-02)**: `cargo xtask check-size` congela el tamaño de los
   `.rs` de `crates/*/src` sobre el umbral de `architecture.toml` (800 líneas).
   `size-baseline.txt` versiona `ruta|lineas` (21 ficheros) y `--update` solo

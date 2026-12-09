@@ -63,6 +63,15 @@ pre-commit install
 pre-commit run --all-files   # gitleaks + cargo fmt + cargo clippy
 ```
 
+### Orientacion para agentes: `cargo xtask how`
+
+`cargo xtask how [crate]` imprime el mapa de arquitectura generado desde
+`architecture.toml` (crates y aristas declaradas), `specs/*.md`
+(`boundaries.crates`), `size-baseline.txt` y `unsafe-allowlist.toml`. Por crate:
+resumen, dependencias, consumidores, specs, "donde vive" y gotchas. Es de solo
+lectura y **no es un gate**; sirve para orientarse antes de tocar codigo
+(SPEC-0227). Una crate no declarada devuelve codigo de salida 2.
+
 **Fitness functions** relevantes (roadmap §4.7): FF-01/FF-02 (grafo hexagonal),
 FF-04 (`unsafe`), FF-08 (mutation score), FF-10 (dependencias), FF-11 (specs).
 

@@ -4,10 +4,12 @@
 //! `cargo metadata` y `outcomes.json`. Ninguno escribe en la libreria: son
 //! gates de desarrollo invocados por `cargo xtask <comando>`.
 
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, HashMap};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+
+use crate::graph::{cargo_graph, find_cycles, parse_architecture};
 
 /// Umbral por defecto del ratchet de tamaño (líneas por fichero `.rs`).
 const DEFAULT_SIZE_THRESHOLD: usize = 800;
@@ -162,7 +164,7 @@ pub fn check_size(root: &Path, update: bool) -> Result<(), String> {
 }
 
 /// Umbral `[size] threshold` de `architecture.toml` (o el default 800).
-fn size_threshold(path: &Path) -> Result<usize, String> {
+pub(crate) fn size_threshold(path: &Path) -> Result<usize, String> {
     let text = fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
     let mut in_size = false;
     for line in text.lines() {
@@ -212,7 +214,7 @@ fn measure_size(root: &Path, threshold: usize) -> Result<BTreeMap<String, usize>
 }
 
 /// Lee `size-baseline.txt` (`ruta|lineas`, comentarios y blancos ignorados).
-fn read_size_baseline(path: &Path) -> Result<BTreeMap<String, usize>, String> {
+pub(crate) fn read_size_baseline(path: &Path) -> Result<BTreeMap<String, usize>, String> {
     let mut budget = BTreeMap::new();
     if !path.exists() {
         return Ok(budget);
@@ -685,40 +687,7 @@ fn declared_tests(header: &str) -> Vec<String> {
         .collect()
 }
 
-fn parse_architecture(path: &Path) -> Result<BTreeMap<String, BTreeSet<String>>, String> {
-    let text = fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
-    let mut declared = BTreeMap::new();
-    let mut in_crates = false;
-    for line in text.lines() {
-        let trimmed = line.trim();
-        if trimmed.starts_with("[") {
-            in_crates = trimmed == "[crates]";
-            continue;
-        }
-        if !in_crates || trimmed.is_empty() || trimmed.starts_with('#') {
-            continue;
-        }
-        let Some((name, rest)) = trimmed.split_once('=') else {
-            continue;
-        };
-        let name = name.trim().trim_matches('"').to_string();
-        let deps = rest
-            .trim()
-            .trim_start_matches('[')
-            .trim_end_matches(']')
-            .split(',')
-            .map(|dep| dep.trim().trim_matches('"').to_string())
-            .filter(|dep| !dep.is_empty())
-            .collect();
-        declared.insert(name, deps);
-    }
-    if declared.is_empty() {
-        return Err("architecture.toml: falta la tabla [crates]".to_string());
-    }
-    Ok(declared)
-}
-
-fn parse_budget(path: &Path) -> Result<BTreeMap<String, usize>, String> {
+pub(crate) fn parse_budget(path: &Path) -> Result<BTreeMap<String, usize>, String> {
     let text = fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
     let mut budget = BTreeMap::new();
     let mut in_budget = false;
@@ -742,94 +711,6 @@ fn parse_budget(path: &Path) -> Result<BTreeMap<String, usize>, String> {
         }
     }
     Ok(budget)
-}
-
-fn cargo_graph(root: &Path) -> Result<BTreeMap<String, BTreeSet<String>>, String> {
-    let output = Command::new("cargo")
-        .args(["metadata", "--no-deps", "--format-version", "1"])
-        .current_dir(root)
-        .output()
-        .map_err(|e| format!("cargo metadata: {e}"))?;
-    if !output.status.success() {
-        return Err(String::from_utf8_lossy(&output.stderr).into_owned());
-    }
-    let metadata: serde_json::Value =
-        serde_json::from_slice(&output.stdout).map_err(|e| format!("metadata JSON: {e}"))?;
-    let packages = metadata
-        .get("packages")
-        .and_then(serde_json::Value::as_array)
-        .ok_or_else(|| "metadata sin packages".to_string())?;
-    let names: BTreeSet<&str> = packages
-        .iter()
-        .filter_map(|package| package.get("name").and_then(serde_json::Value::as_str))
-        .collect();
-    let mut graph = BTreeMap::new();
-    for package in packages {
-        let Some(name) = package.get("name").and_then(serde_json::Value::as_str) else {
-            continue;
-        };
-        let mut internal = BTreeSet::new();
-        if let Some(deps) = package
-            .get("dependencies")
-            .and_then(serde_json::Value::as_array)
-        {
-            for dep in deps {
-                let Some(dep_name) = dep.get("name").and_then(serde_json::Value::as_str) else {
-                    continue;
-                };
-                let kind = dep.get("kind").and_then(serde_json::Value::as_str);
-                if names.contains(dep_name) && matches!(kind, None | Some("build")) {
-                    internal.insert(dep_name.to_string());
-                }
-            }
-        }
-        graph.insert(name.to_string(), internal);
-    }
-    Ok(graph)
-}
-
-fn find_cycles(graph: &BTreeMap<String, BTreeSet<String>>) -> Vec<Vec<String>> {
-    let mut color: HashMap<&str, u8> = HashMap::new();
-    let mut stack = Vec::new();
-    let mut cycles = Vec::new();
-    fn visit<'a>(
-        node: &'a str,
-        graph: &'a BTreeMap<String, BTreeSet<String>>,
-        color: &mut HashMap<&'a str, u8>,
-        stack: &mut Vec<&'a str>,
-        cycles: &mut Vec<Vec<String>>,
-    ) {
-        color.insert(node, 1);
-        stack.push(node);
-        if let Some(nexts) = graph.get(node) {
-            for next in nexts {
-                match color.get(next.as_str()).copied().unwrap_or(0) {
-                    1 => {
-                        let start = stack
-                            .iter()
-                            .position(|item| *item == next.as_str())
-                            .unwrap_or(0);
-                        let mut cycle: Vec<String> = stack[start..]
-                            .iter()
-                            .map(|item| (*item).to_string())
-                            .collect();
-                        cycle.push(next.clone());
-                        cycles.push(cycle);
-                    }
-                    0 => visit(next, graph, color, stack, cycles),
-                    _ => {}
-                }
-            }
-        }
-        stack.pop();
-        color.insert(node, 2);
-    }
-    for node in graph.keys() {
-        if color.get(node.as_str()).copied().unwrap_or(0) == 0 {
-            visit(node, graph, &mut color, &mut stack, &mut cycles);
-        }
-    }
-    cycles
 }
 
 fn collect_rs(dir: &Path, out: &mut Vec<PathBuf>) -> Result<(), String> {
@@ -949,7 +830,7 @@ fn read_specs(root: &Path) -> Result<Vec<SpecRow>, String> {
     Ok(rows)
 }
 
-fn frontmatter(text: &str) -> Option<String> {
+pub(crate) fn frontmatter(text: &str) -> Option<String> {
     let mut lines = text.lines();
     if lines.next()?.trim() != "---" {
         return None;
@@ -965,7 +846,7 @@ fn frontmatter(text: &str) -> Option<String> {
     None
 }
 
-fn field(header: &str, name: &str) -> String {
+pub(crate) fn field(header: &str, name: &str) -> String {
     for line in header.lines() {
         let trimmed = line.trim();
         if let Some(rest) = trimmed.strip_prefix(&format!("{name}:")) {

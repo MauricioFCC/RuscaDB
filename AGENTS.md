@@ -21,7 +21,7 @@ testing** (`specs/<feature>.md` antes del código).
 - `crates/ruscadb-mcp/` — servidor MCP por stdio (tools/resources + `session/auth`).
 - `crates/ruscadb/` — **fachada / composition root** (cablea todo, `Database`) + `examples/` ejecutables (SPEC-0087).
 - `crates/ruscadb-ffi|py|node|wasm/` — bindings (C-ABI + wrappers). `crates/ruscadb-testkit/` — utilidades de test.
-- `crates/xtask/` — `cargo xtask trace` / `contract`.
+- `crates/xtask/` — `cargo xtask trace` / `contract` / `how` (mapa de arquitectura).
 - `specs/` — specs SDD. `scripts/` — guards y utilidades.
 
 ## Reglas de arquitectura (hexagonal)
