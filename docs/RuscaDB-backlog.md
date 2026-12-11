@@ -94,8 +94,8 @@ Informe de madurez: `docs/RuscaDB-maturity.md`. Research:
 
 ## Criterio de aceptación de este cierre
 
-- **221 specs**: 221 `implemented` + 0 `proposed`;
-  `cargo xtask audit` en 0 ACs sin test y **752 ACs trazados**.
+- **222 specs**: 222 `implemented` + 0 `proposed`;
+  `cargo xtask audit` en 0 ACs sin test y **756 ACs trazados**.
 - Cada fase conserva ACs, complejidad y tests SQL; todas las specs
   implementadas tienen gates verdes y tests activos (sin scaffolds `#[ignore]`).
 - Lo no aplicado sigue aquí con motivo (auditoría externa PQC, KMS/HSM,

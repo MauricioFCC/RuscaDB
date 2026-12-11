@@ -26,7 +26,7 @@ relational, document, graph, vector and time-series data plus multimodal blobs i
 a single database directory, queried through **one extended-SQL language (RQL)**.
 
 > **Status: early development (`0.1.0`, unreleased).** The workspace spans
-> **23 crates**. Current spec/AC/test evidence lives in
+> **24 crates**. Current spec/AC/test evidence lives in
 > [`docs/specs-index.md`](docs/specs-index.md),
 > [`docs/verification.md`](docs/verification.md) and the
 > [documentation map](docs/README.md). The engine is under active construction;

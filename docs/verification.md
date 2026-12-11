@@ -51,9 +51,9 @@ cargo audit               # RustSec advisories
 de SPEC-0060, OFF por defecto, ADR-013): CI la compila una vez y la amortiza
 con rust-cache; el árbol normal no la incluye (AC-0060-03).
 
-Estado de referencia (actualizado 2026-10-30): **175 specs (174 implementadas
-+ 1 propuesta), 568 AC trazados** (`cargo xtask trace`), **~1087 tests**
-declarados en el workspace (`cargo test --workspace --all-features`).
+Estado de referencia (actualizado 2026-12-10): **222 specs (222 implementadas
++ 0 propuestas), 756 AC trazados** (`cargo xtask trace`), **suite completa**
+ejecutada en CI (`cargo test --workspace --all-features`).
 Madurez por spec: `docs/specs-index.md` y `docs/RuscaDB-gap-register.md`.
 
 Atajo opcional (mismos comandos, vía pre-commit):
@@ -499,15 +499,15 @@ el parseo de T1/T2/T3.
 
 ---
 
-## Última verificación de cierre (2026-11-30)
+## Última verificación de referencia (actualizada 2026-12-10)
 
 ```text
 cargo test --workspace --all-features -j 2   241 suites, 1358 tests, 0 fallos, 1 ignorado
 cargo clippy --workspace --all-targets --all-features -- -D warnings   OK
 cargo fmt --all -- --check                    OK
 cargo xtask audit                             0 ACs sin test, 0 todo!/unimplemented!
-cargo xtask check-specs                       221 specs (221 impl, 0 accepted, 0 proposed)
-cargo xtask trace                             752 AC
+cargo xtask check-specs                       222 specs (222 impl, 0 accepted, 0 proposed)
+cargo xtask trace                             756 AC
 cargo test -p ruscadb --test cursor           3/3 AC-0217 verdes
 cargo test -p ruscadb-vector                  20/20 (4 AC-0216 verdes)
 cargo test -p ruscadb-wasm --features engine   4/4 AC-0215 verdes
@@ -527,7 +527,7 @@ browser integrado (demo servida)             SELECT preparado row_count=1 y pers
 cargo xtask contract                          OK
 cargo xtask check-architecture / check-unsafe OK
 python scripts/check_ci_config.py             OK (incluye conformance ubuntu+windows)
-python scripts/check_docs.py                  OK (41 ficheros, 68 enlaces)
+python scripts/check_docs.py                  OK (44 ficheros, 68 enlaces)
 python scripts/check_release_assets.py --dry-run     OK (8 targets/assets)
 python scripts/check_release_checklist.py --dry-run  OK (checklist completa)
 python scripts/check_disk.py --min-free-gb 10  OK (preflight de espacio en target/)
@@ -538,3 +538,9 @@ cargo xtask mutation-score (parcial)          85,71 % (objetivo nightly >= 85 %)
 Suite completa ejecutada en Windows/MSVC con `-j 2`; los tests de crash/VM
 (`crash_tests`) quedaron verdes. El gate de mutación completo sigue siendo
 responsabilidad del nightly (`mutation-score`).
+
+Los conteos de specs/ACs y de `check_docs` son de la re-ejecución del
+2026-12-10; la suite completa (241/1358) es el último run completo local. En
+esta máquina (16 GB) el run completo de `--all-features` no es reproducible:
+límite y evidencia en `docs/research/frontier-2026-12-09-poteto-methods.md`.
+CI ejecuta la suite completa en cada push.

@@ -33,15 +33,18 @@
 | Gates y evidencia de cierre | [`verification.md`](verification.md) | manual |
 | Cambios notables | [`../CHANGELOG.md`](../CHANGELOG.md) | Keep a Changelog |
 | Diseño e historial de olas | [`RuscaDB-roadmap.md`](RuscaDB-roadmap.md) | manual |
+| Crates, aristas, LOC y tests por crate | `architecture.toml` + `cargo xtask how` | generado |
 
-El roadmap **no** repite conteos: enlaza a `specs-index`, madurez y gap-register.
-Si un número aparece en dos sitios, es un bug de documentación.
+Los conteos vigentes (specs, ACs, tests) viven en [`specs-index.md`](specs-index.md)
+y en la salida de `cargo xtask trace`/`cargo xtask how`; cuando otro documento
+los repita, deben coincidir y actualizarse en el mismo cambio. Un número
+desalineado es un bug de documentación.
 
 ## 3. Investigación y decisiones
 
 - [`research/`](research/): paper trail por ciclo (`frontier-<fecha>-<tema>.md`),
-  con URLs leídas o `[UNVERIFIED]`. Últimos: `frontier-2026-11-03-docs.md` y
-  `frontier-2026-11-03-hash-join.md`.
+  con URLs leídas o `[UNVERIFIED]`. Últimos: `frontier-2026-12-09-poteto-methods.md`,
+  `frontier-2026-12-02-heavy-gaps.md` y `frontier-2026-12-02-missing-specs.md`.
 - `docs/adr/` (local-only): decisiones arquitectónicas (ADR); no se publican
   ni se enlazan desde la documentación pública.
 - [`RECOMENDACIONES-SWARMIND.md`](RECOMENDACIONES-SWARMIND.md): qué
