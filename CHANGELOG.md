@@ -713,6 +713,17 @@ proyecto se adhiere a [Semantic Versioning](https://semver.org/lang/es/).
 
 - Sin correcciones publicadas todavía.
 
+## [0.1.1] - 2026-12-16
+
+### Added
+
+- 24 specs de paridad SPEC-0229..0252 (84 ACs): checkpoint cifrado, spill,
+  writers concurrentes, WAL compartido, distribucion/release, benchmarks
+  macro, persistencia incremental de indices, executor vectorizado
+  (`ruscadb-exec`), completitud SQL, async I/O, DiskANN/IVF-HNSW, runtime IA,
+  HTAP columnar, OTLP, CDC/replica, IVM/LIVE SELECT, DST, GQL/WCOJ, bindings,
+  docs EN, gobernanza, cadena de suministro, KMS cloud y ATTACH/branching.
+- `Database::checkpoint()` (SPEC-0228) y `cargo xtask how` (SPEC-0227).
 ## [0.1.0] - no publicado
 
 Primera línea base del workspace. **Aún no publicada**: los crates internos

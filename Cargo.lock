@@ -4383,7 +4383,7 @@ dependencies = [
 
 [[package]]
 name = "ruscadb"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "arrow 60.0.0",
  "arrow-flight",
@@ -4428,7 +4428,7 @@ dependencies = [
 
 [[package]]
 name = "ruscadb-ai"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "model2vec-rs",
  "pretty_assertions",
@@ -4439,7 +4439,7 @@ dependencies = [
 
 [[package]]
 name = "ruscadb-btree"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "pretty_assertions",
  "proptest",
@@ -4449,7 +4449,7 @@ dependencies = [
 
 [[package]]
 name = "ruscadb-cli"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "ruscadb",
  "ruscadb-mcp",
@@ -4458,7 +4458,7 @@ dependencies = [
 
 [[package]]
 name = "ruscadb-core"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "serde",
  "serde_json",
@@ -4468,7 +4468,7 @@ dependencies = [
 
 [[package]]
 name = "ruscadb-crypto"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "argon2",
  "chacha20poly1305",
@@ -4488,14 +4488,14 @@ dependencies = [
 
 [[package]]
 name = "ruscadb-exec"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "ruscadb-core",
 ]
 
 [[package]]
 name = "ruscadb-ffi"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "pretty_assertions",
  "ruscadb",
@@ -4506,7 +4506,7 @@ dependencies = [
 
 [[package]]
 name = "ruscadb-fts"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "pretty_assertions",
  "proptest",
@@ -4519,7 +4519,7 @@ dependencies = [
 
 [[package]]
 name = "ruscadb-fvs"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "pretty_assertions",
  "proptest",
@@ -4530,7 +4530,7 @@ dependencies = [
 
 [[package]]
 name = "ruscadb-graph"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "pretty_assertions",
  "proptest",
@@ -4540,7 +4540,7 @@ dependencies = [
 
 [[package]]
 name = "ruscadb-mcp"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "ruscadb",
  "serde_json",
@@ -4549,7 +4549,7 @@ dependencies = [
 
 [[package]]
 name = "ruscadb-multimodal"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "hex",
  "pretty_assertions",
@@ -4564,21 +4564,21 @@ dependencies = [
 
 [[package]]
 name = "ruscadb-node"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "ruscadb-ffi",
 ]
 
 [[package]]
 name = "ruscadb-py"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "ruscadb-ffi",
 ]
 
 [[package]]
 name = "ruscadb-query"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "async-trait",
  "datafusion",
@@ -4593,7 +4593,7 @@ dependencies = [
 
 [[package]]
 name = "ruscadb-storage"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "metrics",
  "proptest",
@@ -4604,14 +4604,14 @@ dependencies = [
 
 [[package]]
 name = "ruscadb-testkit"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "ruscadb-core",
 ]
 
 [[package]]
 name = "ruscadb-ts"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "pretty_assertions",
  "proptest",
@@ -4622,7 +4622,7 @@ dependencies = [
 
 [[package]]
 name = "ruscadb-txn"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "loom",
  "pretty_assertions",
@@ -4636,7 +4636,7 @@ dependencies = [
 
 [[package]]
 name = "ruscadb-vector"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "criterion",
  "pretty_assertions",
@@ -4647,7 +4647,7 @@ dependencies = [
 
 [[package]]
 name = "ruscadb-wal"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "crc32c",
  "criterion",
@@ -4659,7 +4659,7 @@ dependencies = [
 
 [[package]]
 name = "ruscadb-wasm"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "hex",
  "pretty_assertions",
@@ -4679,7 +4679,7 @@ dependencies = [
 
 [[package]]
 name = "ruscadb-wasm-wasi"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "ruscadb",
  "ruscadb-wasm",
@@ -5968,7 +5968,7 @@ dependencies = [
 
 [[package]]
 name = "xtask"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "proptest",
  "serde_json",
