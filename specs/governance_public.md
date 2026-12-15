@@ -1,8 +1,8 @@
 ---
 id: SPEC-0249
 feature: governance_public
-status: proposed
-maturity: placeholder
+status: implemented
+maturity: real
 owner: product-team
 appetite_days: 4
 boundaries:

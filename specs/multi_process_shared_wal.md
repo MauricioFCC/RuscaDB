@@ -1,8 +1,8 @@
 ---
 id: SPEC-0232
 feature: multi_process_shared_wal
-status: proposed
-maturity: placeholder
+status: implemented
+maturity: real
 owner: storage-team
 appetite_days: 18
 boundaries:

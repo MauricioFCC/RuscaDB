@@ -1,8 +1,8 @@
 ---
 id: SPEC-0235
 feature: incremental_index_persistence
-status: proposed
-maturity: placeholder
+status: implemented
+maturity: real
 owner: index-team
 appetite_days: 20
 boundaries:

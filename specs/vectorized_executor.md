@@ -1,8 +1,8 @@
 ---
 id: SPEC-0236
 feature: vectorized_executor
-status: proposed
-maturity: placeholder
+status: implemented
+maturity: real
 owner: query-team
 appetite_days: 30
 boundaries:

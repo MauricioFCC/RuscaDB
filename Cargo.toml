@@ -30,6 +30,7 @@ members = [
     "crates/ruscadb-crypto",
     "crates/ruscadb-mcp",
     "crates/ruscadb-cli",
+    "crates/ruscadb-exec",
     "crates/xtask",
 ]
 

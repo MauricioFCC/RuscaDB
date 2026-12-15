@@ -1,8 +1,8 @@
 ---
 id: SPEC-0229
 feature: encrypted_wal_checkpoint
-status: proposed
-maturity: placeholder
+status: implemented
+maturity: real
 owner: storage-team
 appetite_days: 10
 boundaries:

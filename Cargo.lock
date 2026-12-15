@@ -4487,6 +4487,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "ruscadb-exec"
+version = "0.1.0"
+dependencies = [
+ "ruscadb-core",
+]
+
+[[package]]
 name = "ruscadb-ffi"
 version = "0.1.0"
 dependencies = [

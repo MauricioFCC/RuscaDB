@@ -1,8 +1,8 @@
 ---
 id: SPEC-0244
 feature: incremental_view_live_select
-status: proposed
-maturity: placeholder
+status: implemented
+maturity: real
 owner: query-team
 appetite_days: 26
 boundaries:

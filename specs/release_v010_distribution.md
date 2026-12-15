@@ -1,8 +1,8 @@
 ---
 id: SPEC-0233
 feature: release_v010_distribution
-status: proposed
-maturity: placeholder
+status: implemented
+maturity: real
 owner: release-ops
 appetite_days: 5
 boundaries:

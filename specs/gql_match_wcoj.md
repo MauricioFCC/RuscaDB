@@ -1,8 +1,8 @@
 ---
 id: SPEC-0246
 feature: gql_match_wcoj
-status: proposed
-maturity: placeholder
+status: implemented
+maturity: real
 owner: graph-team
 appetite_days: 22
 boundaries:

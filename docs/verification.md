@@ -51,7 +51,7 @@ cargo audit               # RustSec advisories
 de SPEC-0060, OFF por defecto, ADR-013): CI la compila una vez y la amortiza
 con rust-cache; el árbol normal no la incluye (AC-0060-03).
 
-Estado de referencia (actualizado 2026-12-16): **223 specs implementadas + 24 propuestas (247), 760 AC implementados trazados (84 propuestos)** (`cargo xtask trace`), **suite completa**
+Estado de referencia (actualizado 2026-12-16): **247 specs implementadas, 844 AC trazados** (`cargo xtask trace`), **suite completa**
 ejecutada en CI (`cargo test --workspace --all-features`).
 Madurez por spec: `docs/specs-index.md` y `docs/RuscaDB-gap-register.md`.
 
@@ -505,8 +505,8 @@ cargo test --workspace --all-features -j 2   241 suites, 1358 tests, 0 fallos, 1
 cargo clippy --workspace --all-targets --all-features -- -D warnings   OK
 cargo fmt --all -- --check                    OK
 cargo xtask audit                             0 ACs sin test, 0 todo!/unimplemented!
-cargo xtask check-specs                       247 specs (223 impl, 24 proposed, 0 accepted)
-cargo xtask trace                             760 AC
+cargo xtask check-specs                       247 specs (247 impl, 0 proposed, 0 accepted)
+cargo xtask trace                             844 AC
 cargo test -p ruscadb --test cursor           3/3 AC-0217 verdes
 cargo test -p ruscadb-vector                  20/20 (4 AC-0216 verdes)
 cargo test -p ruscadb-wasm --features engine   4/4 AC-0215 verdes
@@ -526,7 +526,7 @@ browser integrado (demo servida)             SELECT preparado row_count=1 y pers
 cargo xtask contract                          OK
 cargo xtask check-architecture / check-unsafe OK
 python scripts/check_ci_config.py             OK (incluye conformance ubuntu+windows)
-python scripts/check_docs.py                  OK (45 ficheros, 68 enlaces)
+python scripts/check_docs.py                  OK (52 ficheros, 76 enlaces)
 python scripts/check_release_assets.py --dry-run     OK (8 targets/assets)
 python scripts/check_release_checklist.py --dry-run  OK (checklist completa)
 python scripts/check_disk.py --min-free-gb 10  OK (preflight de espacio en target/)

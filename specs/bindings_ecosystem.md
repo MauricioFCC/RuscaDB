@@ -1,8 +1,8 @@
 ---
 id: SPEC-0247
 feature: bindings_ecosystem
-status: proposed
-maturity: placeholder
+status: implemented
+maturity: real
 owner: bindings-team
 appetite_days: 18
 boundaries:

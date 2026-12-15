@@ -31,6 +31,7 @@
 "ruscadb-ts" = ["ruscadb-core"]
 "ruscadb-mcp" = ["ruscadb"]
 "ruscadb-cli" = ["ruscadb", "ruscadb-mcp"]
+"ruscadb-exec" = ["ruscadb-core"]
 "xtask" = []
 
 # Ratchet de tamaño por fichero (SPEC-0214). `cargo xtask check-size` mide los

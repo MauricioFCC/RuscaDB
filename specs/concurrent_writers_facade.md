@@ -1,8 +1,8 @@
 ---
 id: SPEC-0231
 feature: concurrent_writers_facade
-status: proposed
-maturity: placeholder
+status: implemented
+maturity: real
 owner: txn-team
 appetite_days: 21
 boundaries:

@@ -1,5 +1,9 @@
 # Auditoría de paridad 2026-12-16 — análisis contra el repositorio y specs generadas
 
+> **Nota de cierre (2026-12-16)**: las 24 specs propuestas en este informe se
+> implementaron en el mismo ciclo (status: implemented, maturity: real), con
+> 84 ACs trazados y gates verdes.
+
 > **Fuente analizada**: auditoría externa “RuscaDB — Auditoría técnica,
 > comparativa de frontera y plan de paridad” (16-dic-2026).
 >

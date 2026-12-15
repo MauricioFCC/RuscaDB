@@ -1,8 +1,8 @@
 ---
 id: SPEC-0252
 feature: attach_readonly_branching
-status: proposed
-maturity: placeholder
+status: implemented
+maturity: real
 owner: facade-team
 appetite_days: 14
 boundaries:

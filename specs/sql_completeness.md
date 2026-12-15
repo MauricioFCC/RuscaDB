@@ -1,8 +1,8 @@
 ---
 id: SPEC-0237
 feature: sql_completeness
-status: proposed
-maturity: placeholder
+status: implemented
+maturity: real
 owner: query-team
 appetite_days: 25
 boundaries:

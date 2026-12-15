@@ -1,8 +1,8 @@
 ---
 id: SPEC-0230
 feature: spill_to_disk
-status: proposed
-maturity: placeholder
+status: implemented
+maturity: real
 owner: query-team
 appetite_days: 21
 boundaries:

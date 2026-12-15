@@ -1,8 +1,8 @@
 ---
 id: SPEC-0239
 feature: disk_ann_scale
-status: proposed
-maturity: placeholder
+status: implemented
+maturity: real
 owner: vector-team
 appetite_days: 25
 boundaries:

@@ -7,7 +7,7 @@
 > Este documento es la **fuente de verdad de diseño** (spec-first): el código se
 > deriva de aquí. Identificadores en inglés; documentación en español.
 >
-> **Estado vigente (2026-12-16).** 223 specs implementadas + 24 propuestas (247) y 760 ACs implementados trazados (+84 propuestos);
+> **Estado vigente (2026-12-16).** 247 specs implementadas y 844 ACs trazados;
 > cobertura local core 84.9 % / txn 97.0 % / wal 94.0 %. Este documento conserva
 > el diseño y el historial de olas; **no duplica el estado**. Fuentes canónicas:
 > [specs-index](specs-index.md) · [madurez](RuscaDB-maturity.md) ·
@@ -1236,11 +1236,11 @@ con tests de aceptacion que verifican comportamiento (no solo la firma):
 
 ## Estado actual (2026-12-15)
 
-- 24 crates, 247 specs (223 `implemented` + 24 `proposed`), 760 ACs implementados trazados + 84 propuestos.
+- 25 crates, 247 specs (247 `implemented` + 0 `proposed`), 844 ACs trazados.
 - **Fuente de verdad de madurez**: `docs/RuscaDB-gap-register.md` (tabla por
   spec, stubs declarados y gaps residuales). Este documento no duplica ese
   estado para evitar drift.
-- Madurez declarada: **247 specs (223 `implemented` + 24 `proposed`), 223 `real` + 0 `stub` + 24 `placeholder`** (ML-KEM implementado; feature off por defecto, ver
+- Madurez declarada: **247 specs (247 `implemented` + 0 `proposed`), 247 `real` + 0 `stub` + 0 `placeholder`** (ML-KEM implementado; feature off por defecto, ver
   `docs/adr/ADR-0180-post-quantum.md`).
 - Contratos de dependencia declarados en `architecture.toml` (obligatorio).
 

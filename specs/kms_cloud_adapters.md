@@ -1,8 +1,8 @@
 ---
 id: SPEC-0251
 feature: kms_cloud_adapters
-status: proposed
-maturity: placeholder
+status: implemented
+maturity: real
 owner: security-team
 appetite_days: 12
 boundaries:

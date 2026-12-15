@@ -1,8 +1,8 @@
 ---
 id: SPEC-0240
 feature: ai_runtime_ort
-status: proposed
-maturity: placeholder
+status: implemented
+maturity: real
 owner: ai-team
 appetite_days: 12
 boundaries:

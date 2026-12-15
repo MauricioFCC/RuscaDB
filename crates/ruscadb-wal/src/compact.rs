@@ -76,11 +76,6 @@ impl Wal {
     ///     [`RuscaError::Unsupported`] en modo cifrado;
     ///     [`RuscaError::Io`] si falla la escritura, el truncado o el fsync.
     pub fn compact_after_checkpoint(&mut self, checkpoint_lsn: Lsn) -> Result<(), RuscaError> {
-        if self.key.is_some() {
-            return Err(RuscaError::Unsupported(
-                "compactacion del WAL en modo cifrado (fuera de alcance de SPEC-0228)".to_string(),
-            ));
-        }
         {
             let mut appender = self.lock_appender()?;
             // Invalida el primer frame antes de truncar: un crash a mitad de la

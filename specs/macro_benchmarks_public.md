@@ -1,8 +1,8 @@
 ---
 id: SPEC-0234
 feature: macro_benchmarks_public
-status: proposed
-maturity: placeholder
+status: implemented
+maturity: real
 owner: perf-team
 appetite_days: 12
 boundaries:

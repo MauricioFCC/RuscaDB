@@ -1,8 +1,8 @@
 ---
 id: SPEC-0248
 feature: docs_en_mdbook
-status: proposed
-maturity: placeholder
+status: implemented
+maturity: real
 owner: docs-team
 appetite_days: 12
 boundaries:

@@ -1,0 +1,15 @@
+# CODEOWNERS de RuscaDB (SPEC-0249)
+# Core y dominio
+/crates/ruscadb-core/ @core-team
+/crates/ruscadb-txn/ @txn-team
+# Almacenamiento y durabilidad
+/crates/ruscadb-storage/ @storage-team
+/crates/ruscadb-wal/ @storage-team
+# Consulta e índices
+/crates/ruscadb-query/ @query-team
+/crates/ruscadb-vector/ @vector-team
+/crates/ruscadb-graph/ @graph-team
+# Seguridad y adapters
+/crates/ruscadb-crypto/ @security-team
+/crates/ruscadb/ @facade-team
+/specs/ @architecture-team

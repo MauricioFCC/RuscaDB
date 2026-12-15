@@ -1,8 +1,8 @@
 ---
 id: SPEC-0242
 feature: observability_otlp_full
-status: proposed
-maturity: placeholder
+status: implemented
+maturity: real
 owner: platform-team
 appetite_days: 10
 boundaries:

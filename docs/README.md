@@ -32,6 +32,7 @@
 | Priorización del ciclo | [`RuscaDB-backlog.md`](RuscaDB-backlog.md) | manual |
 | Gates y evidencia de cierre | [`verification.md`](verification.md) | manual |
 | Cambios notables | [`../CHANGELOG.md`](../CHANGELOG.md) | Keep a Changelog |
+| Notas de release 0.1.0 | [`release-notes-0.1.0.md`](release-notes-0.1.0.md) | manual |
 | Diseño e historial de olas | [`RuscaDB-roadmap.md`](RuscaDB-roadmap.md) | manual |
 | Crates, aristas, LOC y tests por crate | `architecture.toml` + `cargo xtask how` | generado |
 

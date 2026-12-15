@@ -1,8 +1,8 @@
 ---
 id: SPEC-0243
 feature: cdc_embedded_replica
-status: proposed
-maturity: placeholder
+status: implemented
+maturity: real
 owner: sync-team
 appetite_days: 22
 boundaries:

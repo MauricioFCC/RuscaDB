@@ -1,0 +1,7 @@
+{
+  "name": "ruscadb",
+  "version": "0.1.0",
+  "description": "RuscaDB Node binding (SPEC-0247)",
+  "main": "index.js",
+  "files": ["index.js", "prebuild.js", "prebuilds/"]
+}

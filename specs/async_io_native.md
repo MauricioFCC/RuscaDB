@@ -1,8 +1,8 @@
 ---
 id: SPEC-0238
 feature: async_io_native
-status: proposed
-maturity: placeholder
+status: implemented
+maturity: real
 owner: storage-team
 appetite_days: 22
 boundaries:

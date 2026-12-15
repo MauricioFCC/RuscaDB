@@ -1,8 +1,8 @@
 ---
 id: SPEC-0241
 feature: htap_columnar_storage
-status: proposed
-maturity: placeholder
+status: implemented
+maturity: real
 owner: storage-team
 appetite_days: 28
 boundaries:

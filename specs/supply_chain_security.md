@@ -1,8 +1,8 @@
 ---
 id: SPEC-0250
 feature: supply_chain_security
-status: proposed
-maturity: placeholder
+status: implemented
+maturity: real
 owner: security-team
 appetite_days: 12
 boundaries:

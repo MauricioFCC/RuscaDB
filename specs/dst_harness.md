@@ -1,8 +1,8 @@
 ---
 id: SPEC-0245
 feature: dst_harness
-status: proposed
-maturity: placeholder
+status: implemented
+maturity: real
 owner: reliability-team
 appetite_days: 25
 boundaries:

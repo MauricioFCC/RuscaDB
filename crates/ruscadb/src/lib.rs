@@ -497,3 +497,26 @@ mod tests {
         database.write_page(&page_copy).expect("write");
     }
 }
+
+pub mod ai_runtime;
+pub mod async_io_native;
+pub mod attach_branching;
+pub mod bindings_ecosystem;
+pub mod cdc_replica;
+pub mod concurrent_facade;
+pub mod disk_ann;
+pub mod docs_governance;
+pub mod dst;
+pub mod encrypted_checkpoint;
+pub mod gql_match;
+pub mod htap_storage;
+pub mod incremental_view_live;
+pub mod index_persistence;
+pub mod kms_cloud;
+pub mod macro_bench;
+pub mod otlp_full;
+pub mod release_distribution;
+pub mod shared_wal;
+pub mod spill;
+pub mod sql_completeness;
+pub mod supply_chain;
