@@ -1,4 +1,4 @@
-# RuscaDB — Registro de gaps y madurez (2026-12-10)
+# RuscaDB — Registro de gaps y madurez (2026-12-15)
 
 > Inventario del estado real del repositorio tras cerrar la Ola 14. Cada spec de
 > frontera (SPEC-0161..0180) se clasifica por **madurez** para evitar el
@@ -12,7 +12,7 @@
 > - **placeholder**: no ofrece seguridad/funcionalidad real; feature off por
 >   defecto y spec en `proposed`.
 >
-> Gates verificados: clippy, fmt, trace (756 AC), contract, architecture,
+> Gates verificados: clippy, fmt, trace (760 AC), contract, architecture,
 > unsafe, CI config — todos verdes.
 
 ## 1. Inventario del repositorio
@@ -20,10 +20,10 @@
 | Componente | Cantidad |
 |---|---|
 | Crates del workspace | 24 |
-| Specs SDD (`specs/*.md`) | 222 (222 `implemented`, 0 `proposed`) |
-| AC trazados (`cargo xtask trace`) | 756 |
-| Tests (archivos `.rs` en tests/) | 197 |
-| LOC Rust (aprox.) | 72 060 |
+| Specs SDD (`specs/*.md`) | 223 (223 `implemented`, 0 `proposed`) |
+| AC trazados (`cargo xtask trace`) | 760 |
+| Tests (archivos `.rs` en tests/) | 198 |
+| LOC Rust (aprox.) | 72 352 |
 | Docs en `docs/` | 18 archivos (+1 ADR local) |
 
 ## 2. Madurez por spec (Ola 14, SPEC-0161..0180)
@@ -115,7 +115,7 @@ existentes (page manager, HNSW, planner, TS, columnar).
 
 ### Pendiente (no bloqueante)
 
-- **Sin gaps de implementacion del core**: 222 specs `implemented`, 0 `stub`.
+- **Sin gaps de implementacion del core**: 223 specs `implemented`, 0 `stub`.
 - zstd en el formato fisico columnar (hoy ALP/FOR propios).
 - Streaming de JOIN/agregados/`ORDER BY` (cursores simples ya en SPEC-0217).
 - Adapters externos reales (S3 SigV4, KMS AWS/GCP, ONNX `ort`) y Flight SQL
@@ -208,13 +208,13 @@ correlacionadas/laterales. `metrics-http` (SPEC-0197) y el gate de mutación
 nightly ya están cerrados (>= 85 %). Detalle y fuentes:
 `docs/research/frontier-2026-12-02-heavy-gaps.md`.
 
-## 9. Verificacion de gates (2026-12-10)
+## 9. Verificacion de gates (2026-12-15)
 
 - `cargo fmt --all -- --check`: OK.
 - `cargo clippy --workspace --all-targets --all-features -- -D warnings`: OK.
 - `cargo test --workspace --all-features -j 2`: ultimo run completo 241 suites,
   1358 tests, 0 fallos, 1 ignorado (ultimo run completo: 2026-11-03).
-- `cargo xtask trace`: 756 AC trazados.
+- `cargo xtask trace`: 760 AC trazados.
 - `cargo xtask contract`: OK.
 - `cargo xtask check-architecture`: 0 ciclos, 0 aristas prohibidas.
 - `cargo xtask check-unsafe`: OK (presupuesto vigente en `unsafe-allowlist.toml`).
@@ -225,15 +225,15 @@ nightly ya están cerrados (>= 85 %). Detalle y fuentes:
 - `python scripts/check_docs.py`: OK (44 ficheros, 68 enlaces; índice completo).
 - `python scripts/coverage_gate.py lcov.info --scope …`: PASS en local
   (core 84.9 %, txn 97.0 %, wal 94.0 %; rustup 1.99.0 + llvm-tools-preview).
-- `cargo xtask check-specs`: 222 specs (222 implemented + 0 proposed), 222 `real` + 0 `stub`, 0 `placeholder`.
+- `cargo xtask check-specs`: 223 specs (223 implemented + 0 proposed), 223 `real` + 0 `stub`, 0 `placeholder`.
 - `cargo xtask mutation-score`: 85,71 % sobre el run parcial de `segmented_wal`
   (objetivo 85 %); fixture 1/3 -> exit 1.
 
 ## 10. Cierre de stubs y propuestas (2026-11-03)
 
-Estado 2026-12-10: **222 specs (222 `implemented` + 0 `proposed`), 222 `real` + 0 `stub`,
+Estado 2026-12-15: **223 specs (223 `implemented` + 0 `proposed`), 223 `real` + 0 `stub`,
 0 `placeholder`**, 0 codigo sin implementar (audit: 0
-`todo!`/`unimplemented!`, 756 ACs trazados).
+`todo!`/`unimplemented!`, 760 ACs trazados).
 
 - **RQL frontier cableado**: `SPEC-0162` (tablas derivadas), `SPEC-0163`
   (CTE y `WITH RECURSIVE`), `SPEC-0165` (ventanas `OVER`) y `SPEC-0161`
@@ -313,7 +313,7 @@ Pasaron a `maturity: real` en este ciclo:
 - **`cargo xtask check-specs`**: valida frontmatter (id unico, feature, status),
   `status`/`maturity` permitidos, ACs declarados con el prefijo correcto y
   `implemented` con al menos un AC. Integrado en el job `architecture` de CI.
-- **`docs/specs-index.md`**: indice generado (222 specs) con
+- **`docs/specs-index.md`**: indice generado (223 specs) con
   `cargo xtask gen-specs-index`; fuente unica para ver status y madurez.
-- Estado: **222 `implemented`**, 0 `accepted`, 0 `proposed`; madurez declarada
-  **222 `real`, 0 `stub`, 0 `placeholder`**.
+- Estado: **223 `implemented`**, 0 `accepted`, 0 `proposed`; madurez declarada
+  **223 `real`, 0 `stub`, 0 `placeholder`**.

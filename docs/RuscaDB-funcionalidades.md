@@ -4,7 +4,7 @@
 >
 > **Licencia**: Apache-2.0. **MSRV**: Rust 1.89. **Edición**: 2024.
 >
-> **Estado**: 0.1.0, en desarrollo activo. 756 AC trazados, gates T1 verdes. Madurez por modulo: ver `docs/RuscaDB-gap-register.md`.
+> **Estado**: 0.1.0, en desarrollo activo. 760 AC trazados, gates T1 verdes. Madurez por modulo: ver `docs/RuscaDB-gap-register.md`.
 
 RuscaDB es una **base de datos embebida, multi-modelo y multimodal** escrita en
 Rust. Corre **en proceso** (sin servidor, sin red, sin daemon) y almacena datos
@@ -60,6 +60,7 @@ extendido (RQL)**.
 - `Database::open(DbConfig)` o builder fluido `Database::builder().data_path(..).pool_capacity(..).encryption(..).open()`.
 - `Database::open_readonly(DbConfig)` — modo solo lectura, sin lock exclusivo, múltiples lectores concurrentes (SPEC-0109).
 - Recovery WAL-first idempotente al arrancar.
+- `Database::checkpoint()`: checkpoint publico que compacta el `.wal` en modo claro (SPEC-0228); en cifrado devuelve `Unsupported`.
 - Lock cross-proceso `<data>.lock` (SPEC-0076): segunda apertura falla con `DatabaseInUse`.
 - Pool de páginas LRU-K configurable.
 
@@ -337,7 +338,7 @@ cargo install --git https://github.com/MauricioFCC/RuscaDB --package ruscadb-cli
 - **T2** (LLM-judge): Spec Fidelity ≥ 0.90.
 - **Mutation score**: ≥70% merge, ≥85% nightly.
 - **Cobertura**: core ≥80% líneas, ≥70% ramas.
-- **756 AC trazados** (`cargo xtask trace`).
+- **760 AC trazados** (`cargo xtask trace`).
 - **0 ciclos de dependencia**, **0 aristas prohibidas**.
 
 ---

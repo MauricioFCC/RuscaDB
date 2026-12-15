@@ -51,6 +51,9 @@ use std::time::{Duration, Instant};
 
 use ruscadb_core::RuscaError;
 
+mod compact;
+pub use compact::{recover, recover_with_key};
+
 /// Número de secuencia del log (monótono creciente).
 pub type Lsn = u64;
 
@@ -848,39 +851,6 @@ fn is_complete_invalid_frame(bytes: &[u8], offset: usize) -> bool {
     }
     let frame_end = offset + LEN_SIZE + len + CRC_SIZE;
     frame_end <= bytes.len()
-}
-/// Recupera el WAL truncando la cola rasgada.
-///
-/// Args:
-///     path: Ruta del archivo de log.
-///
-/// Returns:
-///     El resultado de la recuperación, con la cola inválida descartada.
-pub fn recover(path: impl AsRef<Path>) -> Result<RecoveryOutcome, RuscaError> {
-    recover_with_key(path, None)
-}
-
-/// Recupera el WAL truncando la cola rasgada y descifrando con `key` (SPEC-0013).
-///
-/// Args:
-///     path: Ruta del archivo de log.
-///     key: Clave AEAD (`None` = modo claro).
-///
-/// Returns:
-///     El resultado de la recuperación, con la cola inválida descartada.
-///
-/// Raises:
-///     [`RuscaError::WalCorrupt`] ante payload versionado sin clave o AEAD
-///     inválido (sin truncar: se preserva la evidencia).
-pub fn recover_with_key(
-    path: impl AsRef<Path>,
-    key: Option<&[u8; 32]>,
-) -> Result<RecoveryOutcome, RuscaError> {
-    let mut file = OpenOptions::new()
-        .read(true)
-        .write(true)
-        .open(path.as_ref())?;
-    scan_and_truncate_with_key(&mut file, key)
 }
 
 /// Escanea los bytes del WAL, descifra cada payload y devuelve los registros

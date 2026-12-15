@@ -211,6 +211,17 @@ pub enum RuscaError {
         /// Presupuesto total concedido en milisegundos.
         millis: u64,
     },
+
+    /// Operacion valida pero no soportada en el modo o build actual.
+    #[error("operacion no soportada: {0}")]
+    Unsupported(String),
+
+    /// La operacion exige que no haya una transaccion explicita en vuelo.
+    #[error("hay una transaccion activa: la operacion '{operation}' requiere cerrarla antes")]
+    ActiveTransaction {
+        /// Operacion que fue rechazada (WHAT + WHERE).
+        operation: String,
+    },
 }
 
 impl RuscaError {
@@ -249,6 +260,8 @@ impl RuscaError {
             Self::WriteConflict { .. } => "WRITE_CONFLICT",
             Self::ResourceLimit { .. } => "RESOURCE_LIMIT",
             Self::QueryTimeout { .. } => "QUERY_TIMEOUT",
+            Self::Unsupported(_) => "UNSUPPORTED",
+            Self::ActiveTransaction { .. } => "ACTIVE_TRANSACTION",
         }
     }
 }

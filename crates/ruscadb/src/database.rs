@@ -27,6 +27,8 @@ use crate::heap::RowLocator;
 use crate::indexes::TableIndexes;
 use crate::lock::LockGuard;
 
+pub(crate) mod wal_checkpoint;
+
 const COUNT_SIZE: usize = 4;
 const ID_SIZE: usize = 8;
 
@@ -388,8 +390,7 @@ impl Database {
         } else {
             database.replay()?
         };
-        database.last_lsn = applied;
-        database.manifest.checkpoint_lsn = applied;
+        database.adopt_recovered_lsn(applied)?;
         // SPEC-0109/0121: en modo solo lectura, sincronizar el TxnManager con
         // el ultimo commit del escritor para visibilidad MVCC correcta.
         if read_only {
@@ -607,35 +608,6 @@ impl Database {
             self.pool.discard(page.id())?;
         }
         Ok(())
-    }
-
-    /// Reaplica los commit records del WAL sobre el `.data` (solo modo claro).
-    ///
-    /// Recovery idempotente SPEC-0004: con SPEC-0106 el modo cifrado no usa
-    /// esta ruta — su estado vive en el overlay construido por
-    /// [`Database::build_overlay`] y se materializa al leer.
-    ///
-    /// Returns:
-    ///     El LSN del último commit aplicado (`0` si el WAL no tiene commits).
-    ///
-    /// Errors:
-    ///     [`RuscaError::WalCorrupt`] si un commit record está truncado;
-    ///     [`RuscaError::Io`] si falla la escritura del archivo de datos.
-    fn replay(&mut self) -> Result<Lsn, RuscaError> {
-        let mut pages = Vec::new();
-        let mut last_applied = 0;
-        for record in ruscadb_wal::read_records(&self.wal_path)? {
-            if record.kind != RecordKind::Commit {
-                continue;
-            }
-            pages.extend(decode_commit(&record.payload)?);
-            last_applied = record.lsn;
-        }
-        for page in &pages {
-            self.file.write_page(page)?;
-        }
-        self.file.flush()?;
-        Ok(last_applied)
     }
 
     /// Construye el overlay del WAL en cifrado sin precargar el pool (SPEC-0106).

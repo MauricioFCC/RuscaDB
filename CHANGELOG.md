@@ -9,6 +9,14 @@ proyecto se adhiere a [Semantic Versioning](https://semver.org/lang/es/).
 
 ### Added
 
+- **SPEC-0228 (2026-12-15)**: `Database::checkpoint()` público en modo claro:
+  sincroniza `.data`, persiste el manifiesto (`epoch`/`checkpoint_lsn`) y
+  compacta el `.wal` a un único marcador `Checkpoint` con LSN monotónico y
+  orden crash-safe (invalida el primer frame antes de truncar). Rechaza con
+  error tipado transacción activa (`ActiveTransaction`), cifrado
+  (`Unsupported`) y solo lectura (`ReadOnly`). Renumerada de SPEC-0224 por
+  colisión con `pgwire_auth_tls`. Tests `test_ac_0228_*` en
+  `crates/ruscadb/tests/wal.rs` y unitarios en `ruscadb-wal/src/compact.rs`.
 - **SPEC-0227 (2026-12-09)**: `cargo xtask how [crate]` genera el mapa de
   arquitectura para agentes desde `architecture.toml` (crates y aristas), las
   specs de frontera, `size-baseline.txt` y `unsafe-allowlist.toml`. Salida

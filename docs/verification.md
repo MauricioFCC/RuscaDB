@@ -51,8 +51,8 @@ cargo audit               # RustSec advisories
 de SPEC-0060, OFF por defecto, ADR-013): CI la compila una vez y la amortiza
 con rust-cache; el árbol normal no la incluye (AC-0060-03).
 
-Estado de referencia (actualizado 2026-12-10): **222 specs (222 implementadas
-+ 0 propuestas), 756 AC trazados** (`cargo xtask trace`), **suite completa**
+Estado de referencia (actualizado 2026-12-15): **223 specs (223 implementadas
++ 0 propuestas), 760 AC trazados** (`cargo xtask trace`), **suite completa**
 ejecutada en CI (`cargo test --workspace --all-features`).
 Madurez por spec: `docs/specs-index.md` y `docs/RuscaDB-gap-register.md`.
 
@@ -506,8 +506,8 @@ cargo test --workspace --all-features -j 2   241 suites, 1358 tests, 0 fallos, 1
 cargo clippy --workspace --all-targets --all-features -- -D warnings   OK
 cargo fmt --all -- --check                    OK
 cargo xtask audit                             0 ACs sin test, 0 todo!/unimplemented!
-cargo xtask check-specs                       222 specs (222 impl, 0 accepted, 0 proposed)
-cargo xtask trace                             756 AC
+cargo xtask check-specs                       223 specs (223 impl, 0 accepted, 0 proposed)
+cargo xtask trace                             760 AC
 cargo test -p ruscadb --test cursor           3/3 AC-0217 verdes
 cargo test -p ruscadb-vector                  20/20 (4 AC-0216 verdes)
 cargo test -p ruscadb-wasm --features engine   4/4 AC-0215 verdes
@@ -540,7 +540,7 @@ Suite completa ejecutada en Windows/MSVC con `-j 2`; los tests de crash/VM
 responsabilidad del nightly (`mutation-score`).
 
 Los conteos de specs/ACs y de `check_docs` son de la re-ejecución del
-2026-12-10; la suite completa (241/1358) es el último run completo local. En
+2026-12-15; la suite completa (241/1358) es el último run completo local. En
 esta máquina (16 GB) el run completo de `--all-features` no es reproducible:
 límite y evidencia en `docs/research/frontier-2026-12-09-poteto-methods.md`.
 CI ejecuta la suite completa en cada push.

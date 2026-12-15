@@ -227,3 +227,4 @@
 | SPEC-0225 | `sql_cast_concat` | implemented | real | `sql_cast_concat.md` |
 | SPEC-0226 | `streaming_order_by_topk` | implemented | real | `streaming_order_by.md` |
 | SPEC-0227 | `architecture_how` | implemented | real | `architecture_how.md` |
+| SPEC-0228 | `wal_checkpoint_compact` | implemented | real | `wal_checkpoint_compact.md` |
