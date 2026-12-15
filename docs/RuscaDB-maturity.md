@@ -13,9 +13,9 @@
 
 | Métrica | Valor |
 |---|---|
-| Specs | **223** (223 `implemented`, 0 `proposed`) |
-| ACs | **760** |
-| Madurez declarada | **223 `real` + 0 `stub`**, 0 sin `maturity` |
+| Specs | **247** (223 `implemented` + 24 `proposed`) |
+| ACs | **844** (760 implementados + 84 propuestos) |
+| Madurez declarada | **223 `real` + 0 `stub` + 24 `placeholder` (propuestas)**, 0 sin `maturity` |
 | Suite completa | **241 suites / 1358 tests / 0 fallos / 1 ignorado** (`-j 2`; medición 2026-11-03) |
 | Benchmarks | **3 micro** + tests deterministas de recall, grafos y SQL |
 | Bindings | py/node conformance con hash común + CI; wasm **14 tests** |
@@ -41,7 +41,7 @@ auditoría externa PQC/Jepsen y datasets ANN-Benchmarks/LDBC completos).
 | Bindings | **L1** | py/node wrappers finos, 0 tests unitarios; wasm 14 tests; scripts de conformance py/node con hash común + CI | cobertura unitaria de wrappers | SPEC-0196 |
 | Ops/observabilidad | **L3** | `doctor`, métricas texto, scrape HTTP opt-in con TLS/auth, backup/restore, S3 local, OTLP local | sin OTLP remoto | SPEC-0197/0202 |
 | CI/calidad | **L3** | fmt/clippy/doc, trace/contract/audit, fuzz, loom, MSRV, SBOM, mutación | cobertura no medible local | — |
-| Docs/specs | **L3** | 223 specs, 760 ACs; índice Diátaxis + gate de docs + maturity completo | — | — |
+| Docs/specs | **L3** | 223 implementadas + 24 propuestas, 760 ACs implementados; índice Diátaxis + gate de docs + maturity completo | — | — |
 
 ## 3. Gaps priorizados
 
@@ -78,5 +78,5 @@ auditoría externa PQC/Jepsen y datasets ANN-Benchmarks/LDBC completos).
 ## 6. Criterio de cierre de este informe
 
 - Specs de mejora con ACs medibles y tests activos (sin scaffolds `#[ignore]`).
-- Gates `trace`/`contract`/`audit` verdes: 223 specs, 760 ACs.
+- Gates `trace`/`contract`/`audit` verdes: 223 implementadas + 24 propuestas, 760 ACs implementados.
 - Los gaps no implementados quedan declarados en este informe y en el backlog.

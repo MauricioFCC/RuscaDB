@@ -20,8 +20,8 @@
 | Componente | Cantidad |
 |---|---|
 | Crates del workspace | 24 |
-| Specs SDD (`specs/*.md`) | 223 (223 `implemented`, 0 `proposed`) |
-| AC trazados (`cargo xtask trace`) | 760 |
+| Specs SDD (`specs/*.md`) | 247 (223 `implemented` + 24 `proposed`) |
+| ACs declarados | 844 (760 implementados trazados + 84 propuestos) |
 | Tests (archivos `.rs` en tests/) | 198 |
 | LOC Rust (aprox.) | 72 352 |
 | Docs en `docs/` | 18 archivos (+1 ADR local) |
@@ -222,18 +222,18 @@ nightly ya están cerrados (>= 85 %). Detalle y fuentes:
   `conformance` ubuntu+windows con tamper).
 - `python scripts/check_disk.py --min-free-gb 10`: OK (preflight de espacio;
   `target/` llegó a 153.8 GiB en local).
-- `python scripts/check_docs.py`: OK (44 ficheros, 68 enlaces; índice completo).
+- `python scripts/check_docs.py`: OK (45 ficheros, 68 enlaces; índice completo).
 - `python scripts/coverage_gate.py lcov.info --scope …`: PASS en local
   (core 84.9 %, txn 97.0 %, wal 94.0 %; rustup 1.99.0 + llvm-tools-preview).
-- `cargo xtask check-specs`: 223 specs (223 implemented + 0 proposed), 223 `real` + 0 `stub`, 0 `placeholder`.
+- `cargo xtask check-specs`: 247 specs (223 implemented + 24 proposed), 223 `real` + 0 `stub`, 24 `placeholder`.
 - `cargo xtask mutation-score`: 85,71 % sobre el run parcial de `segmented_wal`
   (objetivo 85 %); fixture 1/3 -> exit 1.
 
 ## 10. Cierre de stubs y propuestas (2026-11-03)
 
-Estado 2026-12-15: **223 specs (223 `implemented` + 0 `proposed`), 223 `real` + 0 `stub`,
+Estado 2026-12-16: **247 specs (223 `implemented` + 24 `proposed`), 223 `real` + 0 `stub`, 24 `placeholder`,
 0 `placeholder`**, 0 codigo sin implementar (audit: 0
-`todo!`/`unimplemented!`, 760 ACs trazados).
+`todo!`/`unimplemented!`, 760 ACs implementados trazados + 84 propuestos).
 
 - **RQL frontier cableado**: `SPEC-0162` (tablas derivadas), `SPEC-0163`
   (CTE y `WITH RECURSIVE`), `SPEC-0165` (ventanas `OVER`) y `SPEC-0161`
@@ -313,7 +313,42 @@ Pasaron a `maturity: real` en este ciclo:
 - **`cargo xtask check-specs`**: valida frontmatter (id unico, feature, status),
   `status`/`maturity` permitidos, ACs declarados con el prefijo correcto y
   `implemented` con al menos un AC. Integrado en el job `architecture` de CI.
-- **`docs/specs-index.md`**: indice generado (223 specs) con
+- **`docs/specs-index.md`**: indice generado (247 specs) con
   `cargo xtask gen-specs-index`; fuente unica para ver status y madurez.
-- Estado: **223 `implemented`**, 0 `accepted`, 0 `proposed`; madurez declarada
-  **223 `real`, 0 `stub`, 0 `placeholder`**.
+- Estado: **223 `implemented`**, 0 `accepted`, 24 `proposed`; madurez declarada
+  **223 `real`, 0 `stub`, 24 `placeholder`**.
+
+## 13. Auditoría de paridad 2026-12-16 — specs propuestas
+
+Análisis en `docs/research/frontier-2026-12-16-audit-paridad.md`. 24 specs
+`proposed` (`maturity: placeholder`) con 84 ACs planificados:
+
+| Spec | Feature | Gap (M) |
+|---|---|---|
+| SPEC-0229 | `encrypted_wal_checkpoint` | M1 |
+| SPEC-0230 | `spill_to_disk` | M2 |
+| SPEC-0231 | `concurrent_writers_facade` | M3 |
+| SPEC-0232 | `multi_process_shared_wal` | M3b |
+| SPEC-0233 | `release_v010_distribution` | M4 |
+| SPEC-0234 | `macro_benchmarks_public` | M5 |
+| SPEC-0235 | `incremental_index_persistence` | M6 |
+| SPEC-0236 | `vectorized_executor` | M7 |
+| SPEC-0237 | `sql_completeness` | M8 |
+| SPEC-0238 | `async_io_native` | M9 |
+| SPEC-0239 | `disk_ann_scale` | M10 |
+| SPEC-0240 | `ai_runtime_ort` | M11 |
+| SPEC-0241 | `htap_columnar_storage` | M12 |
+| SPEC-0242 | `observability_otlp_full` | M13 |
+| SPEC-0243 | `cdc_embedded_replica` | M14 |
+| SPEC-0244 | `incremental_view_live_select` | M15 |
+| SPEC-0245 | `dst_harness` | M16 |
+| SPEC-0246 | `gql_match_wcoj` | M17 |
+| SPEC-0247 | `bindings_ecosystem` | M18 |
+| SPEC-0248 | `docs_en_mdbook` | M19 |
+| SPEC-0249 | `governance_public` | M22 |
+| SPEC-0250 | `supply_chain_security` | M20 |
+| SPEC-0251 | `kms_cloud_adapters` | M20 |
+| SPEC-0252 | `attach_readonly_branching` | M21 |
+
+Gates: `trace`/`audit` exigen tests existentes solo a specs `implemented`;
+las `proposed` declaran tests planificados (`test_ac_*`) sin romper T1.

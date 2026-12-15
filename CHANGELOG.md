@@ -9,6 +9,13 @@ proyecto se adhiere a [Semantic Versioning](https://semver.org/lang/es/).
 
 ### Added
 
+- **Auditoría de paridad (2026-12-16)**: 24 specs `proposed` (SPEC-0229 ..
+  SPEC-0252, 84 ACs planificados) que cubren los huecos reales de la auditoría
+  M1–M22 deduplicados contra lo ya implementado; análisis en
+  `docs/research/frontier-2026-12-16-audit-paridad.md`. `xtask trace`/`audit`
+  exigen tests existentes solo a specs `implemented` (las `proposed` declaran
+  tests planificados y no rompen T1); test de regresión en
+  `crates/xtask/src/trace.rs`.
 - **SPEC-0228 (2026-12-15)**: `Database::checkpoint()` público en modo claro:
   sincroniza `.data`, persiste el manifiesto (`epoch`/`checkpoint_lsn`) y
   compacta el `.wal` a un único marcador `Checkpoint` con LSN monotónico y

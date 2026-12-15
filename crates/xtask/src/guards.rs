@@ -645,7 +645,7 @@ pub fn audit(root: &Path) -> Result<(), String> {
         let acs = declared_acs(&header);
         ac_total += acs.len();
         for test in declared_tests(&header) {
-            if !rust.contains(&format!("fn {test}")) {
+            if spec_status == "implemented" && !rust.contains(&format!("fn {test}")) {
                 missing.push(format!("{file}: test '{test}' no existe"));
             }
         }
