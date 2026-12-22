@@ -53,6 +53,12 @@ cargo xtask contract
 cargo xtask audit
 ```
 
+Compilación diferida (orden del gate): durante la escritura **no** se
+compila por archivo ni por paso; escribe el código y los tests completos de
+la unidad de trabajo y ejecuta este gate **una sola vez** al cerrarla. Fase
+de corrección: un error a la vez con `cargo check`, nunca corregir en lote
+y recompilar una vez.
+
 Cada AC de una spec debe tener un test `test_ac_XXXX_NN_*` (lo exige
 `cargo xtask trace`). Mutation score ≥ 70% para merge, ≥ 85% nightly.
 
