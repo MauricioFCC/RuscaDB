@@ -7,11 +7,16 @@
 //! clasico de los modelos aprendidos en optimizacion de consultas (Kraska et
 //! al., SIGMOD 2018).
 
+#[cfg(feature = "learned-index")]
 use ruscadb_core::{RuscaError, ScalarValue};
 
+#[cfg(feature = "learned-index")]
 use crate::catalog::Catalog;
+#[cfg(feature = "learned-index")]
 use crate::database::Database;
+#[cfg(feature = "learned-index")]
 use crate::executor::is_visible;
+#[cfg(feature = "learned-index")]
 use crate::heap::heap_scan;
 #[cfg(feature = "learned-index")]
 use crate::learned_index::LearnedIndex;

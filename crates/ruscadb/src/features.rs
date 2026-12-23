@@ -17,10 +17,14 @@ pub const FEATURES: &[&str] = &[
     "ts-retention",
     "fts-scoring",
     "arrow-columnar",
+    "arrow-flight",
     "ivf-pq",
     "ivf-clustering",
     "otel",
+    "otel-http",
     "pgwire-real",
+    "pgwire-tcp",
+    "pgwire-tls",
     "s3-backup",
     "time-travel",
     "cow-btree",
@@ -75,6 +79,8 @@ pub const FEATURES: &[&str] = &[
     "fts-advanced",
     "ts-advanced",
     "observability",
+    "metrics-http",
+    "metrics-http-tls",
     "incremental-backup",
 ];
 

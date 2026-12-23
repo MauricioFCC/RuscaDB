@@ -7,10 +7,29 @@ proyecto se adhiere a [Semantic Versioning](https://semver.org/lang/es/).
 
 ## [Unreleased]
 
+### Fixed
+
+- **SPEC-0261 (2026-12-23)**: matriz de compilacion de features de `ruscadb`.
+  - `cargo check -p ruscadb --no-default-features` y la matriz de 77 features
+    individuales compilan sin errores ni warnings.
+  - Implicaciones corregidas en `Cargo.toml` (`geo` -> `rtree-split`,
+    `sync` -> `crdt-sync`, `branching` -> `cow-btree`, `ivf-clustering` ->
+    `ivf-pq`, `otel-real` -> `otel`, `prepared` -> `prepared-real`).
+  - `FEATURES` completa las 6 features publicas ausentes (`arrow-flight`,
+    `metrics-http`, `metrics-http-tls`, `otel-http`, `pgwire-tcp`,
+    `pgwire-tls`) y `test_ac_0187_03_features_manifest` valida ambas
+    direcciones.
+  - Fallbacks exactos sin feature para KNN cuantizado (`quantized_exact`),
+    KNN filtrado (FVS), GC MVCC (`deleted_tx < watermark`) y
+    `page_fingerprint` (`crc32c`); API `persistent-hnsw`/`prepared`/vistas/
+    query cache gateada correctamente.
+  - `tests/feature_matrix.rs` con 3 ACs; research en
+    `docs/research/frontier-2026-12-23-feature-matrix-fallbacks.md`.
+
 ### Added
 
 - **SPEC-0253..0260 (2026-12-22)**: 8 specs nuevas implementadas y trazadas
-  (23 ACs, 255 specs / 867 ACs):
+  (23 ACs, 256 specs / 870 ACs):
   - SPEC-0253 `columnar_export`: `Database::export_arrow_ipc` (stream Arrow IPC
     determinista por lotes de 1024, NULL y tipos preservados).
   - SPEC-0254 `columnar_projection`: `ArrowColumnarTable::project`/`filter` no

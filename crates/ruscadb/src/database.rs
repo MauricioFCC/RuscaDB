@@ -184,10 +184,13 @@ pub struct Database {
     pub(crate) plan_cache_hits: u64,
     pub(crate) plan_cache_misses: u64,
     /// Vistas materializadas persistidas en `<data>.views.json` (SPEC-0149).
+    #[cfg(feature = "materialized-views")]
     pub(crate) materialized_views: BTreeMap<String, crate::materialized_view::MaterializedView>,
     /// Ruta del sidecar de vistas materializadas.
+    #[cfg(feature = "materialized-views")]
     pub(crate) views_path: PathBuf,
     /// Cache exacto de resultados RQL (SPEC-0159).
+    #[cfg(feature = "query-cache")]
     pub(crate) query_cache: crate::query_cache::QueryCache,
     /// Rol de instancia para RBAC (SPEC-0066): Admin por defecto.
     pub(crate) role: Role,
@@ -370,8 +373,11 @@ impl Database {
             plan_cache_order: std::collections::VecDeque::new(),
             plan_cache_hits: 0,
             plan_cache_misses: 0,
+            #[cfg(feature = "materialized-views")]
             materialized_views: BTreeMap::new(),
+            #[cfg(feature = "materialized-views")]
             views_path: config.data_path.with_extension("views.json"),
+            #[cfg(feature = "query-cache")]
             query_cache: crate::query_cache::QueryCache::default(),
             role: Role::default(),
             audit_enabled: false,
@@ -388,6 +394,7 @@ impl Database {
             read_only,
         };
         database.restore_registry()?;
+        #[cfg(feature = "materialized-views")]
         database.restore_views();
         database.restore_audit()?;
         database.restore_ts_aggregates();

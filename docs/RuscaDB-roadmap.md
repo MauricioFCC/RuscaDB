@@ -7,7 +7,7 @@
 > Este documento es la **fuente de verdad de diseño** (spec-first): el código se
 > deriva de aquí. Identificadores en inglés; documentación en español.
 >
-> **Estado vigente (2026-12-16).** 255 specs implementadas y 867 ACs trazados;
+> **Estado vigente (2026-12-23).** 256 specs implementadas y 870 ACs trazados;
 > cobertura local core 84.9 % / txn 97.0 % / wal 94.0 %. Este documento conserva
 > el diseño y el historial de olas; **no duplica el estado**. Fuentes canónicas:
 > [specs-index](specs-index.md) · [madurez](RuscaDB-maturity.md) ·
@@ -23,7 +23,7 @@
 3. [Seguridad](#6-seguridad-y-hardening) · [Verificación](#7-estrategia-de-verificación-y-calidad) ·
    [Fases](#8-hoja-de-ruta-por-fases) · [Riesgos](#9-registro-de-riesgos-técnicos)
 4. [Referencias](#10-referencias-canon-rsffrs) · Historial de olas (9–21) ·
-   [Estado actual](#estado-actual-2026-12-15)
+   [Estado actual](#estado-actual-2026-12-23)
 
 ---
 
@@ -969,7 +969,7 @@ completo + commit + CI verde antes de abrir la siguiente.
 | **Ciclo frontier 20 (robustez)** | ✅ 9 ítems | 2026-11-03: saneo de nombres Prometheus + request HTTP incremental + sockets bloqueantes; `bench-gate` con umbrales validados y tope JSON 8 MiB; `open_database`/`withDatabase` con cierre garantizado; conformance CI ubuntu+windows; `retired_len` ante mutex envenenado; `scripts/check_disk.py`; guard CI del job conformance. |
 | **Ciclo frontier 19 (auditoría SPEC-0194..0198)** | ✅ 3 huecos | 2026-11-03: research trail en `docs/research/frontier-2026-11-03-spec-audit.md`. **SPEC-0196** fixture tipado Float/Text/Bool/NULL + caso de error y normalización JCS de flotantes (AC-0196-05); **SPEC-0198** gate endurecido contra cobertura reducida/entradas inválidas (AC-0198-05); **SPEC-0194** gate determinista N/2N/4N por conteo de comparaciones (AC-0194-04). **SPEC-0197** 405 + registry vivo + límite de concurrencia (AC-0197-04/05). Hash py/node `c66d25c5…`. |
 | **Ciclo frontier 17 (SPEC-0194..0198)** | ✅ 5/5 | Auditoría de madurez (`docs/RuscaDB-maturity.md`): **SPEC-0194** sets en hot paths (O(n²)→O(n log n)), **SPEC-0195** reclaim `aborted` MVCC vía `reap`, **SPEC-0196** conformance Python/Node con hash común + tamper gate en CI y WASM parse-level, **SPEC-0197** endpoint HTTP Prometheus, **SPEC-0198** recall@10/grafos/SQL y gate `xtask bench-gate`. |
-| **Ciclo frontier 16 (SPEC-0180, SPEC-0193)** | ✅ 2/2 | SPEC-0180 (ML-KEM-768 FIPS 203 con libcrux-ml-kem verificado + híbrido X25519 + keystore + KAT ACVP; feature OFF por defecto) y SPEC-0193 (aristas con payload JSON + `ts_unix`, `ON CONFLICT`, tabla interna `__ruscadb_edge_meta` y rollback MVCC observable). |
+| **Ciclo frontier 16 (SPEC-0180, SPEC-0193)** | ✅ 2/2 | SPEC-0180 (ML-KEM-768 FIPS 203 con libcrux-ml-kem verificado + híbrido X25619 + keystore + KAT ACVP; feature OFF por defecto) y SPEC-0193 (aristas con payload JSON + `ts_unix`, `ON CONFLICT`, tabla interna `__ruscadb_edge_meta` y rollback MVCC observable). |
 | **Ciclo frontier 10–14 (SPEC-0187..0192)** | ✅ 6/6 | 2026-11-02: SPEC-0187 (CRDT bytes + `last_tx_id` + manifiesto `FEATURES`), SPEC-0188 (`doctor` + métricas), SPEC-0189 (`max_result_rows` + `query_timeout_ms`), SPEC-0190 (conformance baseline), SPEC-0191 (`migrate --db check`), SPEC-0192 (`cargo xtask gc` de artefactos regenerables). Además SPEC-0162/0163/0165/0185/0186 pasan a `implemented`: tablas derivadas, CTE recursivo, ventanas `OVER`, `RELATE` + paths BFS y `execute_script` (`LET`/`IF`/`RETURN`). |
 | Líneas futuras (sin spec aún) | ⏳ | **Flujos (análisis 2026-10-13, P0 — resto)**: code review multi-agente cableado (FF-11); retro T2-LLM-judge programada. **Producto**: modelo cross-encoder entrenado (requiere runtime ML, ver ADR-016; alternativa estática en SPEC-0083). **Alternativas evaluadas 2026-11-03** (spill hash join, sort-merge, streaming, pgwire TCP, KMS/HSM, mdBook/Vale/EN): ver `docs/RuscaDB-backlog.md` § Alternativas. **Propuestas formales**: SPEC-0201 (cost planner + stats) y SPEC-0202 (TLS/auth del scrape). |
 | Fachada `ruscadb` (ergonomía + GC) | ✅ | SPEC-0028 |
@@ -1154,7 +1154,7 @@ Implementados (20 reales; TDD adversarial + mutation, features pure-Rust on por 
 - SPEC-0177 (BlockMax WAND: BlockMaxWand): implementado (real).
 - SPEC-0178 (Gorilla TS: GorillaTs): implementado (real).
 - SPEC-0179 (CRDT sync: CrdtSyncReal): implementado (real).
-- SPEC-0180 (Post-quantum: ML-KEM-768 + híbrido X25519 con libcrux-ml-kem verificado + KAT ACVP): implementado (feature off por defecto; ADR-0180).
+- SPEC-0180 (Post-quantum: ML-KEM-768 + híbrido X25619 con libcrux-ml-kem verificado + KAT ACVP): implementado (feature off por defecto; ADR-0180).
 
 ## Ola 15 - Cierre de stubs (SPEC-0113/0131/0136/0137/0139/0150/0151) - madurez: 7 reales, 0 stubs
 
@@ -1234,13 +1234,25 @@ con tests de aceptacion que verifican comportamiento (no solo la firma):
 - **SPEC-0185** implementada: `RELATE` + navegación `->label->` con BFS `O(V+E)`.
 - **SPEC-0186** implementada: `LET`/`IF`/`RETURN` con contexto por query.
 
-## Estado actual (2026-12-15)
+## Ola 22 - Matriz de features y fallbacks (2026-12-23, SPEC-0261)
 
-- 25 crates, 255 specs (255 `implemented` + 0 `proposed`), 867 ACs trazados.
+- **Compilacion**: `ruscadb` compila con `--no-default-features` y con cada
+  una de las 77 features individuales; `FEATURES` y las implicaciones de
+  `Cargo.toml` quedan alineadas y cubiertas por tests.
+- **Fallbacks**: KNN cuantizado/filtrado (exacto/FVS), GC MVCC
+  (`deleted_tx < watermark`) y `page_fingerprint` (`crc32c`) conservan el
+  contrato sin la feature opcional; el resto de APIs dependientes de feature
+  queda gateado.
+- **Evidencia**: `crates/ruscadb/tests/feature_matrix.rs` (3 ACs) y
+  `docs/research/frontier-2026-12-23-feature-matrix-fallbacks.md`.
+
+## Estado actual (2026-12-23)
+
+- 25 crates, 256 specs (256 `implemented` + 0 `proposed`), 870 ACs trazados.
 - **Fuente de verdad de madurez**: `docs/RuscaDB-gap-register.md` (tabla por
   spec, stubs declarados y gaps residuales). Este documento no duplica ese
   estado para evitar drift.
-- Madurez declarada: **255 specs (255 `implemented` + 0 `proposed`), 255 `real` + 0 `stub` + 0 `placeholder`** (ML-KEM implementado; feature off por defecto, ver
+- Madurez declarada: **256 specs (256 `implemented` + 0 `proposed`), 256 `real` + 0 `stub` + 0 `placeholder`** (ML-KEM implementado; feature off por defecto, ver
   `docs/adr/ADR-0180-post-quantum.md`).
 - Contratos de dependencia declarados en `architecture.toml` (obligatorio).
 

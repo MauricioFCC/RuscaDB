@@ -147,7 +147,8 @@ columnar = []
 # SPEC-0111: inferencia ONNX opcional (sin dependencias externas por defecto).
 onnx = []
 # SPEC-0112: tipos geoespaciales opcionales (sin dependencias externas).
-geo = []
+# Implica `rtree-split` (el indice espacial usa RTreeSplit).
+geo = ["rtree-split"]
 # SPEC-0113: protocolo PostgreSQL wire (sin dependencias externas por defecto).
 pgwire = []
 # SPEC-0114: indice espacial R-tree (sin dependencias externas).
@@ -169,7 +170,8 @@ arrow-columnar = ["dep:arrow"]
 arrow-flight = ["arrow-columnar", "dep:arrow", "dep:arrow-flight", "dep:tonic", "dep:tokio", "dep:tokio-stream", "dep:futures"]
 # SPEC-0125: IVF-PQ para vectores grandes.
 ivf-pq = []
-ivf-clustering = []
+# El clustering reutiliza k-means de IVF-PQ.
+ivf-clustering = ["ivf-pq"]
 # SPEC-0126: OpenTelemetry OTLP exporter.
 otel = []
 # SPEC-0127: PostgreSQL wire protocol (pgwire real, dep opcional `pgwire`).
@@ -192,10 +194,10 @@ begin-concurrent = []
 lance-format = []
 # SPEC-0137: Single-file VLE.
 vle = []
-# SPEC-0138: Sync protocol / replication.
-sync = []
-# SPEC-0139: Copy-on-write branching.
-branching = []
+# SPEC-0138: Sync protocol / replication (reutiliza CRDT real).
+sync = ["crdt-sync"]
+# SPEC-0139: Copy-on-write branching (reutiliza CowBTree).
+branching = ["cow-btree"]
 # SPEC-0140: Geospatial projections (WGS84).
 geo-proj = []
 # SPEC-0141: SQL standard (window functions, CTEs, MERGE).
@@ -254,8 +256,8 @@ reconciliation = []
 post-quantum = ["ruscadb-crypto/post-quantum"]
 # SPEC-0146: Epoch-based reclamation (RCU).
 rcu = []
-# SPEC-0148: Sentencias preparadas.
-prepared = []
+# SPEC-0148: Sentencias preparadas (fachada sobre `prepared-real`).
+prepared = ["prepared-real"]
 # SPEC-0149: Vistas materializadas.
 materialized-views = []
 # SPEC-0150: Aceleracion SIMD.
@@ -267,8 +269,8 @@ fts-proximity = []
 # SPEC-0153: Reordenamiento de joins.
 join-reorder = []
 # SPEC-0154: Compresion zstd real.
-# SPEC-0155: OpenTelemetry OTLP real.
-otel-real = []
+# SPEC-0155: OpenTelemetry OTLP real (reutiliza `otel`).
+otel-real = ["otel"]
 # SPEC-0156: R-tree con splitting.
 rtree-split = []
 # SPEC-0157: Verificacion de backup.

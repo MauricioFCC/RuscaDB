@@ -296,8 +296,8 @@ pub use post_quantum::{
 #[cfg(feature = "prepared-real")]
 pub use prepared::PreparedStatement;
 #[cfg(feature = "prepared-real")]
-#[cfg(feature = "prepared-real")]
 pub use prepared_api::PreparedHandle;
+#[cfg(feature = "prepared-real")]
 pub use prepared_real::{BindError, ParamType, ParamValue, PrepareError, PreparedStmtReal};
 #[cfg(feature = "query-cache")]
 pub use query_cache::QueryCache;

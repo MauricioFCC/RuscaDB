@@ -1,5 +1,6 @@
 //! Tests de aceptación de la feature `spatial` (SPEC-0114).
 
+#![cfg(feature = "spatial")]
 #![allow(clippy::expect_used)]
 
 use ruscadb::{Point, RTree};

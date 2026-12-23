@@ -1,5 +1,6 @@
 //! Vistas materializadas cableadas al executor (SPEC-0149).
 
+#![cfg(feature = "materialized-views")]
 #![allow(missing_docs)]
 #![allow(clippy::expect_used)]
 

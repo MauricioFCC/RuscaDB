@@ -260,3 +260,4 @@
 | SPEC-0258 | `rbac_audit_chain` | implemented | real | `misellium_rbac_audit_chain.md` |
 | SPEC-0259 | `store_sync` | implemented | real | `misellium_store_sync.md` |
 | SPEC-0260 | `ts_materialized` | implemented | real | `misellium_ts_materialized.md` |
+| SPEC-0261 | `feature_matrix_compilation` | implemented | real | `feature_matrix_compilation.md` |

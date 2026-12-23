@@ -22,6 +22,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+#[cfg(feature = "mvcc-gc-real")]
 use crate::mvcc_gc_real::MvccGcReal;
 use ruscadb_core::{RecordId, RuscaError};
 use ruscadb_storage::PageId;
@@ -126,18 +127,25 @@ fn collect_obsolete(
 ) -> Result<Vec<ReapTarget>, RuscaError> {
     let catalog = Catalog::load(database)?;
     let mut targets = Vec::new();
-    // SPEC-0169: el horizonte MVCC se calcula con el recolector real, que
-    // respeta snapshots activos (`deleted_tx < horizonte`).
+    // SPEC-0169: con `mvcc-gc-real` el horizonte se calcula con el recolector
+    // real; sin el feature, el fallback evalua `deleted_tx < watermark`.
+    #[cfg(feature = "mvcc-gc-real")]
     let mut collector = MvccGcReal::new();
+    #[cfg(feature = "mvcc-gc-real")]
     collector.set_watermark(watermark);
     for name in catalog.table_names() {
         let table = catalog.get(&name)?.clone();
         for (locator, record) in heap_scan(database, &table)? {
+            #[cfg(feature = "mvcc-gc-real")]
+            let obsolete = collector.is_obsolete(record.meta.created_tx, record.meta.deleted_tx);
+            #[cfg(not(feature = "mvcc-gc-real"))]
+            let obsolete = record
+                .meta
+                .deleted_tx
+                .is_some_and(|deleted| deleted < watermark);
             // SPEC-0195: una versión creada por una tx abortada es invisible
             // para todo snapshot y puede purgarse sin esperar al watermark.
-            if aborted.contains(&record.meta.created_tx)
-                || collector.is_obsolete(record.meta.created_tx, record.meta.deleted_tx)
-            {
+            if aborted.contains(&record.meta.created_tx) || obsolete {
                 targets.push(ReapTarget {
                     table: name.clone(),
                     locator,

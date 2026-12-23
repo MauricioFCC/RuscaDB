@@ -116,6 +116,7 @@ impl Database {
     /// Errors:
     ///     [`RuscaError::TableNotFound`] / [`RuscaError::ColumnNotFound`] /
     ///     [`RuscaError::TypeMismatch`] si el esquema no es valido.
+    #[cfg(feature = "gorilla-ts")]
     pub fn ts_compress(
         &mut self,
         table: &str,
@@ -136,6 +137,7 @@ impl Database {
     ///
     /// Returns:
     ///     Valores reconstruidos bit a bit.
+    #[cfg(feature = "gorilla-ts")]
     pub fn ts_decompress(&self, bytes: &[u8]) -> Vec<f64> {
         crate::gorilla_ts::GorillaTs::new().decode(bytes)
     }

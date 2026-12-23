@@ -228,6 +228,7 @@ proptest! {
 
 /// SPEC-0178 — la columna de valores se comprime con Gorilla y se recupera
 /// bit a bit (adaptador time-series).
+#[cfg(feature = "gorilla-ts")]
 #[test]
 fn ts_gorilla_compression_roundtrip() {
     let (_dir, mut database) = open_test_db("ts_gorilla");

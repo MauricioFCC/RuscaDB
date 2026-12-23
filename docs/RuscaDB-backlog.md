@@ -13,7 +13,7 @@
 | D3 | Window `OVER (PARTITION/ORDER)` | SPEC-0165 | implemented/real | — | implementado `Projection` con ventanas y `WindowSpec` |
 | D4 | `RELATE` + paths `->label->` | SPEC-0185 | implemented/real | — | implementado `Statement::Relate` + paths BFS encadenados |
 | D5 | `LET`/`IF`/`RETURN` | SPEC-0186 | implemented/real | — | implementado `execute_script` con contexto por llamada |
-| D6 | ML-KEM FIPS 203 | SPEC-0180 | implemented/real | auditoría externa pendiente (feature off por defecto) | implementado con libcrux-ml-kem (hax/F*) + KAT ACVP; híbrido X25519 y keystore |
+| D6 | ML-KEM FIPS 203 | SPEC-0180 | implemented/real | auditoría externa pendiente (feature off por defecto) | implementado con libcrux-ml-kem (hax/F*) + KAT ACVP; híbrido X25619 y keystore |
 | D7 | Payload JSON + `ts_unix` en aristas | SPEC-0193 | implemented/real | — | implementado: tabla interna `__ruscadb_edge_meta` + índice `edge_id`, `SET`/`AT`/`ON CONFLICT` y proyección `{payload, ts_unix}` |
 
 ## Diseño y complejidad por ítem
@@ -66,7 +66,7 @@ Fase 2: variables en `WHERE` (`Expr::Variable`) e `IF` en proyección.
 ### D6 - ML-KEM
 
 Implementado (SPEC-0180): `libcrux-ml-kem` 0.0.11 (formalmente verificado con
-hax/F*) para ML-KEM-768, híbrido X25519+ML-KEM con SHA-256 y keystore
+hax/F*) para ML-KEM-768, híbrido X25619+ML-KEM con SHA-256 y keystore
 `pq_keys`. KAT ACVP/FIPS 203 en `crates/ruscadb-crypto/tests/post_quantum.rs`.
 **Riesgo residual**: no hay auditoría externa independiente; la feature
 `post-quantum` sigue OFF por defecto.
@@ -94,8 +94,8 @@ Informe de madurez: `docs/RuscaDB-maturity.md`. Research:
 
 ## Criterio de aceptación de este cierre
 
-- **255 specs implementadas (255)**:
-  `cargo xtask audit` en 0 ACs sin test y **867 ACs trazados**.
+- **256 specs implementadas (256)**:
+  `cargo xtask audit` en 0 ACs sin test y **870 ACs trazados**.
 - Cada fase conserva ACs, complejidad y tests SQL; todas las specs
   implementadas tienen gates verdes y tests activos (sin scaffolds `#[ignore]`).
 - Lo no aplicado sigue aquí con motivo (auditoría externa PQC, KMS/HSM,

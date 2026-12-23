@@ -1,5 +1,6 @@
 //! Tests de aceptación de la feature `otel-real` (SPEC-0155).
 
+#![cfg(feature = "otel-real")]
 #![allow(clippy::expect_used)]
 
 use ruscadb::OtelRealExporter;

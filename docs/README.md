@@ -44,8 +44,9 @@ desalineado es un bug de documentación.
 ## 3. Investigación y decisiones
 
 - [`research/`](research/): paper trail por ciclo (`frontier-<fecha>-<tema>.md`),
-  con URLs leídas o `[UNVERIFIED]`. Últimos: `frontier-2026-12-16-audit-paridad.md`,
-  `frontier-2026-12-09-poteto-methods.md` y `frontier-2026-12-02-heavy-gaps.md`.
+  con URLs leidas o `[UNVERIFIED]`. Ultimos: `frontier-2026-12-23-feature-matrix-fallbacks.md`,
+  `frontier-2026-12-16-audit-paridad.md`, `frontier-2026-12-09-poteto-methods.md` y
+  `frontier-2026-12-02-heavy-gaps.md`.
 - `docs/adr/` (local-only): decisiones arquitectónicas (ADR); no se publican
   ni se enlazan desde la documentación pública.
 - [`RECOMENDACIONES-SWARMIND.md`](RECOMENDACIONES-SWARMIND.md): qué

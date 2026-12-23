@@ -1,13 +1,19 @@
 //! Tests de adapters externos locales (SPEC-0220).
 #![allow(clippy::expect_used)]
 
+#[cfg(any(feature = "pgwire-tcp", feature = "otel-http"))]
 use std::io::{Read, Write};
+#[cfg(any(feature = "pgwire-tcp", feature = "otel-http"))]
 use std::net::{TcpListener, TcpStream};
+#[cfg(feature = "pgwire-tcp")]
 use std::sync::atomic::Ordering;
+#[cfg(feature = "pgwire-tcp")]
 use std::time::Duration;
 
+#[cfg(feature = "pgwire-tcp")]
 use ruscadb::{ColumnDef, ColumnType, Database, DbConfig};
 
+#[cfg(feature = "pgwire-tcp")]
 fn setup(path: &std::path::Path) -> Database {
     let mut db = Database::open(DbConfig::new(path, 64)).expect("open");
     db.create_table(
@@ -145,6 +151,7 @@ fn test_ac_0220_02_kms_fail_closed() {
     );
 }
 
+#[cfg(feature = "s3-backup")]
 #[test] // @spec AC-0220-04
 fn test_ac_0220_04_object_store_backup() {
     use ruscadb::{LocalObjectStore, S3Backup};
@@ -166,6 +173,7 @@ fn test_ac_0220_04_object_store_backup() {
     );
 }
 
+#[cfg(feature = "onnx")]
 #[test] // @spec AC-0220-05
 fn test_ac_0220_05_onnx_optional() {
     use ruscadb::OnnxModel;

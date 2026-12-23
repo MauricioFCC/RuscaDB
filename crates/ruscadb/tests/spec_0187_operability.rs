@@ -2,11 +2,13 @@
 
 #![allow(clippy::expect_used)]
 
-use ruscadb::{ColumnDef, ColumnType, CrdtSyncReal, Database, DbConfig, ScalarMap, ScalarValue};
+use ruscadb::{ColumnDef, ColumnType, Database, DbConfig, ScalarMap, ScalarValue};
 
 /// AC-0187-01: round-trip binario del CRDT y merge tras deserializar.
+#[cfg(feature = "crdt-sync")]
 #[test] // @spec AC-0187-01
 fn test_ac_0187_01_crdt_bytes() {
+    use ruscadb::CrdtSyncReal;
     let mut replica = CrdtSyncReal::with_actor("a");
     replica.set(41);
     let bytes = replica.to_bytes();
@@ -64,13 +66,33 @@ fn test_ac_0187_02_last_tx_id() {
 fn test_ac_0187_03_features_manifest() {
     let manifest = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/Cargo.toml"))
         .expect("Cargo.toml");
+    let features_section = manifest
+        .split_once("[features]")
+        .map(|(_, rest)| rest)
+        .and_then(|rest| rest.split_once("[dev-dependencies]"))
+        .map(|(section, _)| section)
+        .expect("seccion [features] en Cargo.toml");
+    let declared: std::collections::BTreeSet<&str> = features_section
+        .lines()
+        .filter_map(|line| line.split_once('='))
+        .map(|(name, _)| name.trim())
+        .filter(|name| !name.is_empty() && !name.starts_with('#') && *name != "default")
+        .collect();
     assert!(!ruscadb::FEATURES.is_empty());
     assert!(ruscadb::FEATURES.contains(&"kms"));
     assert!(ruscadb::FEATURES.contains(&"ssi"));
-    for feature in ruscadb::FEATURES {
+    let manifest_features: std::collections::BTreeSet<&str> =
+        ruscadb::FEATURES.iter().copied().collect();
+    for feature in &declared {
         assert!(
-            manifest.contains(&format!("{feature} =")),
-            "feature '{feature}' no aparece en Cargo.toml"
+            manifest_features.contains(feature),
+            "feature '{feature}' de Cargo.toml no aparece en FEATURES"
+        );
+    }
+    for feature in &manifest_features {
+        assert!(
+            declared.contains(feature),
+            "feature '{feature}' de FEATURES no aparece en Cargo.toml"
         );
     }
 }

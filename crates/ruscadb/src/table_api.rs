@@ -503,6 +503,7 @@ impl Database {
     ///
     /// Errors:
     ///     Los del executor (`TableNotFound`, `ColumnNotFound`, `TypeMismatch`).
+    #[cfg(feature = "prepared-real")]
     pub(crate) fn execute_statement_prepared(
         &mut self,
         statement: Statement,
