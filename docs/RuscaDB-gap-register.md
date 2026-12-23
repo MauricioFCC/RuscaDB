@@ -12,7 +12,7 @@
 > - **placeholder**: no ofrece seguridad/funcionalidad real; feature off por
 >   defecto y spec en `proposed`.
 >
-> Gates verificados: clippy, fmt, trace (875 AC), contract, architecture,
+> Gates verificados: clippy, fmt, trace (878 AC), contract, architecture,
 > unsafe, CI config — todos verdes.
 
 ## 1. Inventario del repositorio
@@ -20,8 +20,8 @@
 | Componente | Cantidad |
 |---|---|
 | Crates del workspace | 25 |
-| Specs SDD (`specs/*.md`) | 257 (257 `implemented` + 0 `proposed`) |
-| ACs declarados | 875 (875 implementados trazados) |
+| Specs SDD (`specs/*.md`) | 258 (258 `implemented` + 0 `proposed`) |
+| ACs declarados | 878 (878 implementados trazados) |
 | Tests (archivos `.rs` en tests/) | 198 |
 | LOC Rust (aprox.) | 78 132 |
 | Docs en `docs/` | 18 archivos (+1 ADR local) |
@@ -115,7 +115,7 @@ existentes (page manager, HNSW, planner, TS, columnar).
 
 ### Pendiente (no bloqueante)
 
-- **Sin gaps de implementacion del core**: 257 specs `implemented`, 0 `stub`.
+- **Sin gaps de implementacion del core**: 258 specs `implemented`, 0 `stub`.
 - zstd en el formato fisico columnar (hoy ALP/FOR propios).
 - Streaming de JOIN/agregados/`ORDER BY` (cursores simples ya en SPEC-0217).
 - Adapters externos reales (S3 SigV4, KMS AWS/GCP, ONNX `ort`) y Flight SQL
@@ -214,7 +214,7 @@ nightly ya están cerrados (>= 85 %). Detalle y fuentes:
 - `cargo clippy --workspace --all-targets --all-features -- -D warnings`: OK.
 - `cargo test --workspace --all-features -j 2`: ultimo run completo 241 suites,
   1358 tests, 0 fallos, 1 ignorado (ultimo run completo: 2026-11-03).
-- `cargo xtask trace`: 875 AC trazados.
+- `cargo xtask trace`: 878 AC trazados.
 - `cargo xtask contract`: OK.
 - `cargo xtask check-architecture`: 0 ciclos, 0 aristas prohibidas.
 - `cargo xtask check-unsafe`: OK (presupuesto vigente en `unsafe-allowlist.toml`).
@@ -225,14 +225,14 @@ nightly ya están cerrados (>= 85 %). Detalle y fuentes:
 - `python scripts/check_docs.py`: OK (52 ficheros, 76 enlaces; índice completo).
 - `python scripts/coverage_gate.py lcov.info --scope …`: PASS en local
   (core 84.9 %, txn 97.0 %, wal 94.0 %; rustup 1.99.0 + llvm-tools-preview).
-- `cargo xtask check-specs`: 257 specs (257 implemented + 0 proposed), 257 `real` + 0 `stub`, 0 `placeholder`.
+- `cargo xtask check-specs`: 258 specs (258 implemented + 0 proposed), 258 `real` + 0 `stub`, 0 `placeholder`.
 - `cargo xtask mutation-score`: 85,71 % sobre el run parcial de `segmented_wal`
   (objetivo 85 %); fixture 1/3 -> exit 1.
 
 ## 10. Cierre de stubs y propuestas (2026-11-03)
 
-Estado 2026-12-16: **257 specs (257 `implemented` + 0 `proposed`), 257 `real` + 0 `stub`, 0 `placeholder`**, 0 codigo sin implementar (audit: 0
-`todo!`/`unimplemented!`, 875 ACs trazados).
+Estado 2026-12-16: **258 specs (258 `implemented` + 0 `proposed`), 258 `real` + 0 `stub`, 0 `placeholder`**, 0 codigo sin implementar (audit: 0
+`todo!`/`unimplemented!`, 878 ACs trazados).
 
 - **RQL frontier cableado**: `SPEC-0162` (tablas derivadas), `SPEC-0163`
   (CTE y `WITH RECURSIVE`), `SPEC-0165` (ventanas `OVER`) y `SPEC-0161`
@@ -312,10 +312,10 @@ Pasaron a `maturity: real` en este ciclo:
 - **`cargo xtask check-specs`**: valida frontmatter (id unico, feature, status),
   `status`/`maturity` permitidos, ACs declarados con el prefijo correcto y
   `implemented` con al menos un AC. Integrado en el job `architecture` de CI.
-- **`docs/specs-index.md`**: indice generado (257 specs) con
+- **`docs/specs-index.md`**: indice generado (258 specs) con
   `cargo xtask gen-specs-index`; fuente unica para ver status y madurez.
-- Estado: **257 `implemented`**, 0 `accepted`, 0 `proposed`; madurez declarada
-  **257 `real`, 0 `stub`, 0 `placeholder`**.
+- Estado: **258 `implemented`**, 0 `accepted`, 0 `proposed`; madurez declarada
+  **258 `real`, 0 `stub`, 0 `placeholder`**.
 
 ## 13. Auditoría de paridad 2026-12-16 — specs propuestas
 
@@ -402,3 +402,19 @@ Cierra las brechas del research
 Fuera de alcance declarado: AST completo en xtask (sin dependencias), refactor
 de las 157 funciones congeladas, deteccion de duplicacion y dependencias no
 usadas (herramientas externas).
+
+## 17. Seguimiento del guardian xtask (2026-12-23) - SPEC-0263
+
+Cierra las brechas viables del research anterior y aplica el primer tramo de
+quema del baseline de complejidad:
+
+| Tarea | Comando / cambio | Evidencia |
+|---|---|---|
+| Bloques duplicados | `cargo xtask check-duplication [--update]` | `duplication-baseline.txt`: 3 pares / 80 lineas congeladas |
+| Heuristico de closures en complejidad | `complexity.rs` | baseline 157 -> 147 funciones; 7 entradas menos por `||` de closure + 3 por helpers (`check_specs`, `check_architecture`, `check_size`) |
+| Baseline de API publica | `api-baseline.json` + `cargo xtask api-manifest --check api-baseline.json` | cableado en `ci.yml` (job `architecture`), `release.yml`, `AGENTS.md`, `verification.md`, `release-checklist.md` |
+
+Decisiones de no duplicacion: `coverage_gate.py`/`branch_coverage_report.py`
+ya corren en el job `coverage`; `cargo-deny`/`cargo-audit` en `security`; se
+mantienen como estan en lugar de reimplementarlos en xtask. `cargo-machete`/
+`udeps` siguen fuera por requerir herramienta externa/nightly.

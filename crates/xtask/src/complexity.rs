@@ -420,12 +420,51 @@ fn cyclomatic_complexity(chars: &[char]) -> usize {
 }
 
 /// Consume `&&`, `||` o `?` en `i` y devuelve el indice siguiente.
+///
+/// Un `||` precedido por contexto de inicio de expresion es una closure
+/// vacia (`move ||`, `foo(|| ...)`, `=> ||`), no un OR logico; no suma.
 fn count_operator(chars: &[char], i: usize) -> Option<usize> {
     match chars[i] {
         '&' if chars.get(i + 1) == Some(&'&') => Some(i + 2),
-        '|' if chars.get(i + 1) == Some(&'|') => Some(i + 2),
+        '|' if chars.get(i + 1) == Some(&'|') => (!looks_like_closure(chars, i)).then_some(i + 2),
         '?' => Some(i + 1),
         _ => None,
+    }
+}
+
+/// Indice del primer caracter no blanco anterior a `position`.
+fn previous_non_space(chars: &[char], position: usize) -> Option<usize> {
+    let mut index = position;
+    while index > 0 {
+        index -= 1;
+        if !chars[index].is_whitespace() {
+            return Some(index);
+        }
+    }
+    None
+}
+
+/// Heuristica determinista para distinguir `||` de closure vacia de OR logico.
+fn looks_like_closure(chars: &[char], position: usize) -> bool {
+    let Some(previous) = previous_non_space(chars, position) else {
+        return true;
+    };
+    match chars[previous] {
+        '(' | ',' | '{' | '[' | ';' | ':' => true,
+        '=' => {
+            let before = previous_non_space(chars, previous).map(|index| chars[index]);
+            !matches!(before, Some('=' | '!' | '<' | '>'))
+        }
+        '>' => previous_non_space(chars, previous).map(|index| chars[index]) == Some('='),
+        ch if ch.is_alphanumeric() || ch == '_' => {
+            let mut start = previous;
+            while start > 0 && (chars[start - 1].is_alphanumeric() || chars[start - 1] == '_') {
+                start -= 1;
+            }
+            let word: String = chars[start..=previous].iter().collect();
+            matches!(word.as_str(), "move" | "async" | "return" | "yield")
+        }
+        _ => false,
     }
 }
 
@@ -619,6 +658,32 @@ mod feature_tests {
         assert!(error.contains("nueva#1"), "{error}");
         let baseline = fs::read_to_string(root.join(COMPLEXITY_BASELINE)).expect("baseline");
         assert!(!baseline.contains("nueva#1"), "{baseline}");
+    }
+
+    /// AC-0263-01: `||` de closure vacia no cuenta como OR logico; el OR
+    /// logico (`a || b`) si cuenta.
+    #[test] // @spec AC-0263-01
+    fn test_ac_0263_01_complexity_ignores_closure_or() {
+        let dir = tempfile::tempdir().expect("temporal");
+        write_file(
+            dir.path(),
+            "crates/demo/src/lib.rs",
+            r#"fn logic() {
+    let a = flag || other;
+    let b = name == "x" || fallback;
+    let c = items.iter().any(|| true);
+    let d = items.iter().find(move || false);
+    let e = match a {
+        true => || 1,
+        false => || 2,
+    };
+}
+"#,
+        );
+        let metrics = metrics_of(dir.path());
+        assert_eq!(metrics.len(), 1, "{metrics:?}");
+        assert_eq!(metrics[0].name, "logic");
+        assert_eq!(metrics[0].cyclomatic, 1 + 2 + 1, "dos OR logicos + match");
     }
 
     /// El parser de umbrales usa default FF-06 si la seccion no existe.

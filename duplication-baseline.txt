@@ -1,0 +1,5 @@
+# Ratchet de duplicacion (SPEC-0263): solo baja; regenera con `cargo xtask check-duplication --update`.
+# Formato: ruta_a::ruta_b|lineas_duplicadas_totales.
+crates/ruscadb-ffi/src/lib.rs::crates/ruscadb-ffi/src/lib.rs|55
+crates/ruscadb/src/executor/eval.rs::crates/ruscadb/src/executor/eval.rs|12
+crates/ruscadb/src/executor/topk.rs::crates/ruscadb/src/join.rs|13

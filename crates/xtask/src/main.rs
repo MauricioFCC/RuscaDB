@@ -16,6 +16,8 @@
 //!   (SPEC-0262); congela las que superan `[complexity]` y solo baja.
 //! - `check-hygiene`: prohibe `unwrap`/`expect`/`panic!`/`todo!`/`dbg!` en
 //!   produccion (SPEC-0262).
+//! - `check-duplication [--update]`: ratchet de bloques duplicados por par de
+//!   ficheros (SPEC-0263); ventana de 12 lineas normalizadas, solo baja.
 //! - `check-features`: valida `FEATURES` frente a `[features]` de `ruscadb`
 //!   (SPEC-0262).
 //! - `check-size [--update]`: ratchet de tamaño por fichero (SPEC-0214);
@@ -32,6 +34,7 @@
 mod api_manifest;
 mod bench;
 mod complexity;
+mod duplication;
 mod features;
 mod gc;
 mod graph;
@@ -59,6 +62,7 @@ fn main() -> ExitCode {
         "check-size" => size_cmd(args.collect()),
         "check-unsafe" => guard_cmd(guards::check_unsafe),
         "check-complexity" => complexity_cmd(args.collect()),
+        "check-duplication" => duplication::run(args.collect()),
         "check-hygiene" => guard_cmd(hygiene::check_hygiene),
         "check-features" => guard_cmd(features::check_features),
         "check-specs" => guard_cmd(guards::check_specs),
@@ -75,7 +79,7 @@ fn main() -> ExitCode {
             eprintln!(
                 "comando desconocido: {other} (disponibles: trace, contract, judge, red, \
                  check-architecture, check-size, check-unsafe, check-complexity, check-hygiene, \
-                 check-features, check-specs, gen-specs-index, \
+                 check-duplication, check-features, check-specs, gen-specs-index, \
                  mutation-score, check-commits, check-changelog, audit, gc, how, api-manifest, bench-gate)"
             );
             ExitCode::FAILURE

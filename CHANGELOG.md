@@ -28,6 +28,20 @@ proyecto se adhiere a [Semantic Versioning](https://semver.org/lang/es/).
 
 ### Added
 
+- **SPEC-0263 (2026-12-23)**: seguimiento del guardian `xtask`.
+  - `cargo xtask check-duplication [--update]`: bloques duplicados de >=12
+    lineas normalizadas por par de ficheros; baseline `duplication-baseline.txt`
+    (3 pares / 80 lineas congeladas) solo baja e ignora tests/strings/comments.
+  - `check-complexity` distingue `||` de OR logico frente a closure vacia;
+    baseline rebajado de 157 a 147 funciones (cierre de 10 entradas: 7 por el
+    heuristico y 3 por extraccion de helpers en `check_specs`,
+    `check_architecture` y `check_size`).
+  - `api-baseline.json` (1941 lineas, 45 KB) y
+    `cargo xtask api-manifest --check api-baseline.json` cableado en el job
+    `architecture`, release gate, `AGENTS.md`, `verification.md` y
+    `release-checklist.md`.
+  - Evidencia de suite completa y `cargo mutants` acotado a `xtask` en
+    `docs/verification.md`; spec `specs/xtask_guardian_followups.md` (3 ACs).
 - **SPEC-0262 (2026-12-23)**: `xtask` como guardian de calidad y trinquete.
   - `cargo xtask check-complexity [--update]`: mide lineas y complejidad
     ciclomatica simple por funcion de produccion, umbrales `[complexity]` de
@@ -45,7 +59,7 @@ proyecto se adhiere a [Semantic Versioning](https://semver.org/lang/es/).
     `crates/xtask/tests/guardians.rs` y ACs `test_ac_0262_01..05`. Research:
     `docs/research/frontier-2026-12-23-xtask-quality-ratchets.md`.
 - **SPEC-0253..0260 (2026-12-22)**: 8 specs nuevas implementadas y trazadas
-  (23 ACs, 257 specs / 875 ACs):
+  (23 ACs, 258 specs / 878 ACs):
   - SPEC-0253 `columnar_export`: `Database::export_arrow_ipc` (stream Arrow IPC
     determinista por lotes de 1024, NULL y tipos preservados).
   - SPEC-0254 `columnar_projection`: `ArrowColumnarTable::project`/`filter` no

@@ -38,6 +38,9 @@ testing** (`specs/<feature>.md` antes del código).
 - Higiene de producción: `cargo xtask check-hygiene` (sin `unwrap`/`expect`/
   `panic!`/`todo!`/`unimplemented!`/`dbg!` fuera de `#[cfg(test)]`).
 - Manifiesto de features: `cargo xtask check-features` (`FEATURES` ↔ `[features]`).
+- Duplicación por bloques: `cargo xtask check-duplication`
+  (`duplication-baseline.txt`, ventana de 12 líneas; solo baja).
+- Compatibilidad de API pública: `cargo xtask api-manifest --check api-baseline.json`.
 
 ## Gate T1 (antes de commit)
 
@@ -51,7 +54,9 @@ cargo xtask check-size
 cargo xtask check-unsafe
 cargo xtask check-complexity
 cargo xtask check-hygiene
+cargo xtask check-duplication
 cargo xtask check-features
+cargo xtask api-manifest --check api-baseline.json
 python scripts/check_ci_config.py
 python scripts/check_disk.py --min-free-gb 10
 python scripts/check_docs.py

@@ -23,8 +23,25 @@ const SIZE_BASELINE_HEADER: &str = "# Ratchet de tamaño (SPEC-0214): solo baja;
 pub fn check_architecture(root: &Path) -> Result<(), String> {
     let declared = parse_architecture(root.join("architecture.toml").as_path())?;
     let graph = cargo_graph(root)?;
-    let mut errors = Vec::new();
+    let errors = architecture_errors(&graph, &declared);
 
+    if errors.is_empty() {
+        println!(
+            "[OK] check_architecture: {} crates, 0 ciclos, 0 aristas prohibidas (contratos: architecture.toml).",
+            graph.len()
+        );
+        Ok(())
+    } else {
+        Err(errors.join("\n  - "))
+    }
+}
+
+/// Errores de contrato/aristas/ciclos entre el grafo real y el declarado.
+fn architecture_errors(
+    graph: &crate::graph::CrateGraph,
+    declared: &crate::graph::CrateGraph,
+) -> Vec<String> {
+    let mut errors = Vec::new();
     for krate in graph.keys() {
         if !declared.contains_key(krate) {
             errors.push(format!(
@@ -39,7 +56,7 @@ pub fn check_architecture(root: &Path) -> Result<(), String> {
             ));
         }
     }
-    for (krate, deps) in &graph {
+    for (krate, deps) in graph {
         let Some(allowed) = declared.get(krate) else {
             continue;
         };
@@ -49,19 +66,10 @@ pub fn check_architecture(root: &Path) -> Result<(), String> {
             ));
         }
     }
-    for cycle in find_cycles(&graph) {
+    for cycle in find_cycles(graph) {
         errors.push(format!("ciclo de dependencias: {}", cycle.join(" -> ")));
     }
-
-    if errors.is_empty() {
-        println!(
-            "[OK] check_architecture: {} crates, 0 ciclos, 0 aristas prohibidas (contratos: architecture.toml).",
-            graph.len()
-        );
-        Ok(())
-    } else {
-        Err(errors.join("\n  - "))
-    }
+    errors
 }
 
 /// Guard de `unsafe` (core prohibido y presupuesto por crate).
@@ -133,18 +141,7 @@ pub fn check_size(root: &Path, update: bool) -> Result<(), String> {
         return Ok(());
     }
 
-    let mut errors = Vec::new();
-    for (path, lines) in &measured {
-        match previous.get(path) {
-            None => errors.push(format!(
-                "fichero nuevo sin presupuesto: {path} ({lines} lineas > {threshold}); justifica el diseno o divide antes del merge"
-            )),
-            Some(budget) if lines > budget => errors.push(format!(
-                "{path}: {lines} lineas > presupuesto {budget} (extrae modulo, no crezcas)"
-            )),
-            Some(_) => {}
-        }
-    }
+    let errors = size_errors(&measured, &previous, threshold);
     if !errors.is_empty() {
         return Err(errors.join("\n  - "));
     }
@@ -161,6 +158,27 @@ pub fn check_size(root: &Path, update: bool) -> Result<(), String> {
         measured.len()
     );
     Ok(())
+}
+
+/// Errores del ratchet de tamaño (ficheros nuevos o por encima de presupuesto).
+fn size_errors(
+    measured: &BTreeMap<String, usize>,
+    previous: &BTreeMap<String, usize>,
+    threshold: usize,
+) -> Vec<String> {
+    let mut errors = Vec::new();
+    for (path, lines) in measured {
+        match previous.get(path) {
+            None => errors.push(format!(
+                "fichero nuevo sin presupuesto: {path} ({lines} lineas > {threshold}); justifica el diseno o divide antes del merge"
+            )),
+            Some(budget) if lines > budget => errors.push(format!(
+                "{path}: {lines} lineas > presupuesto {budget} (extrae modulo, no crezcas)"
+            )),
+            Some(_) => {}
+        }
+    }
+    errors
 }
 
 /// Umbral `[size] threshold` de `architecture.toml` (o el default 800).
@@ -270,80 +288,24 @@ pub fn check_specs(root: &Path) -> Result<(), String> {
     let mut status_counts: BTreeMap<String, usize> = BTreeMap::new();
     let mut maturity_counts: BTreeMap<String, usize> = BTreeMap::new();
 
-    for row in read_specs(root)? {
-        let Some(header) = frontmatter(
-            &fs::read_to_string(root.join("specs").join(&row.file)).map_err(|e| e.to_string())?,
-        ) else {
-            errors.push(format!("{}: falta frontmatter (--- ... ---)", row.file));
+    for (file, header) in spec_headers(root)? {
+        let Some(header) = header else {
+            errors.push(format!("{file}: falta frontmatter (--- ... ---)"));
             continue;
         };
-        let number = row.id.trim_start_matches("SPEC-").to_string();
-        if row.feature == "-" || row.feature.is_empty() {
-            errors.push(format!("{} ({}): falta 'feature'", row.id, row.file));
-        }
-        if row.status == "-" || row.status.is_empty() {
-            errors.push(format!("{} ({}): falta 'status'", row.id, row.file));
-        } else {
-            *status_counts.entry(row.status.clone()).or_default() += 1;
-            if !matches!(
-                row.status.as_str(),
-                "proposed" | "accepted" | "implemented" | "superseded" | "deferred"
-            ) {
-                errors.push(format!(
-                    "{} ({}): status '{}' no permitido",
-                    row.id, row.file, row.status
-                ));
-            }
-        }
-        if row.maturity != "-" && !row.maturity.is_empty() {
-            *maturity_counts.entry(row.maturity.clone()).or_default() += 1;
-            if !matches!(row.maturity.as_str(), "real" | "stub" | "placeholder") {
-                errors.push(format!(
-                    "{} ({}): maturity '{}' no permitido",
-                    row.id, row.file, row.maturity
-                ));
-            }
-        } else {
-            errors.push(format!(
-                "{} ({}): falta 'maturity' (real|stub|placeholder)",
-                row.id, row.file
-            ));
-        }
+        let row = spec_row(file, &header);
         if let Some(previous) = seen.insert(row.id.clone(), row.file.clone()) {
             errors.push(format!(
                 "{}: id duplicado en {previous} y {}",
                 row.id, row.file
             ));
         }
-
-        let declared = declared_acs(&header);
-        if declared
-            .iter()
-            .any(|ac| ac.split('-').nth(1) != Some(number.as_str()))
-        {
-            errors.push(format!(
-                "{} ({}): AC declarado no pertenece a la spec",
-                row.id, row.file
-            ));
-        }
-        let mut counts: BTreeMap<&String, usize> = BTreeMap::new();
-        for ac in &declared {
-            *counts.entry(ac).or_default() += 1;
-        }
-        for (ac, count) in counts {
-            if count > 1 {
-                errors.push(format!(
-                    "{} ({}): {ac} declarado dos veces",
-                    row.id, row.file
-                ));
-            }
-        }
-        if row.status == "implemented" && declared.is_empty() {
-            errors.push(format!(
-                "{} ({}): implemented sin ACs declarados",
-                row.id, row.file
-            ));
-        }
+        errors.extend(validate_spec_counts(
+            &row,
+            &mut status_counts,
+            &mut maturity_counts,
+        ));
+        errors.extend(validate_spec_acs(&row, &header));
     }
 
     if errors.is_empty() {
@@ -355,6 +317,93 @@ pub fn check_specs(root: &Path) -> Result<(), String> {
     } else {
         Err(errors.join("\n  - "))
     }
+}
+
+/// Construye la fila `SpecRow` a partir del frontmatter.
+fn spec_row(file: String, header: &str) -> SpecRow {
+    SpecRow {
+        id: field(header, "id"),
+        feature: field(header, "feature"),
+        status: field(header, "status"),
+        maturity: field(header, "maturity"),
+        file,
+    }
+}
+
+/// Valida feature/status/maturity y actualiza los contadores de estados.
+fn validate_spec_counts(
+    row: &SpecRow,
+    status_counts: &mut BTreeMap<String, usize>,
+    maturity_counts: &mut BTreeMap<String, usize>,
+) -> Vec<String> {
+    let mut errors = Vec::new();
+    if row.feature == "-" || row.feature.is_empty() {
+        errors.push(format!("{} ({}): falta 'feature'", row.id, row.file));
+    }
+    if row.status == "-" || row.status.is_empty() {
+        errors.push(format!("{} ({}): falta 'status'", row.id, row.file));
+    } else {
+        *status_counts.entry(row.status.clone()).or_default() += 1;
+        if !matches!(
+            row.status.as_str(),
+            "proposed" | "accepted" | "implemented" | "superseded" | "deferred"
+        ) {
+            errors.push(format!(
+                "{} ({}): status '{}' no permitido",
+                row.id, row.file, row.status
+            ));
+        }
+    }
+    if row.maturity != "-" && !row.maturity.is_empty() {
+        *maturity_counts.entry(row.maturity.clone()).or_default() += 1;
+        if !matches!(row.maturity.as_str(), "real" | "stub" | "placeholder") {
+            errors.push(format!(
+                "{} ({}): maturity '{}' no permitido",
+                row.id, row.file, row.maturity
+            ));
+        }
+    } else {
+        errors.push(format!(
+            "{} ({}): falta 'maturity' (real|stub|placeholder)",
+            row.id, row.file
+        ));
+    }
+    errors
+}
+
+/// Valida pertenencia, duplicados y presencia de ACs de una spec.
+fn validate_spec_acs(row: &SpecRow, header: &str) -> Vec<String> {
+    let mut errors = Vec::new();
+    let declared = declared_acs(header);
+    let number = row.id.trim_start_matches("SPEC-");
+    if declared
+        .iter()
+        .any(|ac| ac.split('-').nth(1) != Some(number))
+    {
+        errors.push(format!(
+            "{} ({}): AC declarado no pertenece a la spec",
+            row.id, row.file
+        ));
+    }
+    let mut counts: BTreeMap<&String, usize> = BTreeMap::new();
+    for ac in &declared {
+        *counts.entry(ac).or_default() += 1;
+    }
+    for (ac, count) in counts {
+        if count > 1 {
+            errors.push(format!(
+                "{} ({}): {ac} declarado dos veces",
+                row.id, row.file
+            ));
+        }
+    }
+    if row.status == "implemented" && declared.is_empty() {
+        errors.push(format!(
+            "{} ({}): implemented sin ACs declarados",
+            row.id, row.file
+        ));
+    }
+    errors
 }
 
 /// Genera `docs/specs-index.md` a partir de `specs/*.md`.
@@ -759,18 +808,8 @@ fn unsafe_lines(source: &str) -> Vec<usize> {
 
 fn read_specs(root: &Path) -> Result<Vec<SpecRow>, String> {
     let mut rows = Vec::new();
-    let mut entries: Vec<_> = fs::read_dir(root.join("specs"))
-        .map_err(|e| e.to_string())?
-        .filter_map(Result::ok)
-        .collect();
-    entries.sort_by_key(|entry| entry.file_name());
-    for entry in entries {
-        let file = entry.file_name().to_string_lossy().into_owned();
-        if !file.ends_with(".md") || file.starts_with('_') {
-            continue;
-        }
-        let text = fs::read_to_string(entry.path()).map_err(|e| e.to_string())?;
-        let Some(header) = frontmatter(&text) else {
+    for (file, header) in spec_headers(root)? {
+        let Some(header) = header else {
             continue;
         };
         rows.push(SpecRow {
@@ -783,6 +822,25 @@ fn read_specs(root: &Path) -> Result<Vec<SpecRow>, String> {
     }
     rows.sort_by(|left, right| left.id.cmp(&right.id));
     Ok(rows)
+}
+
+/// Lee los `.md` de `specs/` ordenados y su frontmatter (si lo tienen).
+fn spec_headers(root: &Path) -> Result<Vec<(String, Option<String>)>, String> {
+    let mut entries: Vec<_> = fs::read_dir(root.join("specs"))
+        .map_err(|e| e.to_string())?
+        .filter_map(Result::ok)
+        .collect();
+    entries.sort_by_key(|entry| entry.file_name());
+    let mut out = Vec::new();
+    for entry in entries {
+        let file = entry.file_name().to_string_lossy().into_owned();
+        if !file.ends_with(".md") || file.starts_with('_') {
+            continue;
+        }
+        let text = fs::read_to_string(entry.path()).map_err(|e| e.to_string())?;
+        out.push((file, frontmatter(&text)));
+    }
+    Ok(out)
 }
 
 pub(crate) fn frontmatter(text: &str) -> Option<String> {

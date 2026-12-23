@@ -21,7 +21,9 @@
 - [ ] `cargo xtask check-architecture`, `check-size`, `check-unsafe`.
 - [ ] `cargo xtask check-complexity`.
 - [ ] `cargo xtask check-hygiene`.
+- [ ] `cargo xtask check-duplication`.
 - [ ] `cargo xtask check-features`.
+- [ ] `cargo xtask api-manifest --check api-baseline.json`.
 - [ ] `python scripts/check_ci_config.py`, `check_docs.py`, `check_disk.py`.
 - [ ] Mutación: `cargo xtask mutation-score` ≥ 85 % (nightly) o ≥ 70 % pre-merge.
 

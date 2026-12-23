@@ -7,7 +7,7 @@
 > Este documento es la **fuente de verdad de diseño** (spec-first): el código se
 > deriva de aquí. Identificadores en inglés; documentación en español.
 >
-> **Estado vigente (2026-12-23).** 257 specs implementadas y 875 ACs trazados;
+> **Estado vigente (2026-12-23).** 258 specs implementadas y 878 ACs trazados;
 > cobertura local core 84.9 % / txn 97.0 % / wal 94.0 %. Este documento conserva
 > el diseño y el historial de olas; **no duplica el estado**. Fuentes canónicas:
 > [specs-index](specs-index.md) · [madurez](RuscaDB-maturity.md) ·
@@ -1260,13 +1260,27 @@ con tests de aceptacion que verifican comportamiento (no solo la firma):
 - **Evidencia**: `crates/xtask/tests/guardians.rs`, 5 ACs y research
   `docs/research/frontier-2026-12-23-xtask-quality-ratchets.md`.
 
+## Ola 24 - Seguimiento del guardian xtask (2026-12-23, SPEC-0263)
+
+- **Duplicacion**: `cargo xtask check-duplication [--update]` con ventana de
+  12 lineas normalizadas, baseline `duplication-baseline.txt` (3 pares / 80
+  lineas) solo-baja.
+- **Complejidad**: el escaner distingue `||` de closure vacia; baseline
+  157 -> 147 tras extraer helpers en `check_specs`, `check_architecture` y
+  `check_size`.
+- **API publica**: `api-baseline.json` y
+  `cargo xtask api-manifest --check api-baseline.json` en T1/release/docs.
+- **Decisiones**: coverage/branch y cargo-deny siguen en sus jobs de CI ya
+  cableados (no se duplican en xtask); evidencia de suite completa y
+  `cargo mutants` en `docs/verification.md`.
+
 ## Estado actual (2026-12-23)
 
-- 25 crates, 257 specs (257 `implemented` + 0 `proposed`), 875 ACs trazados.
+- 25 crates, 258 specs (258 `implemented` + 0 `proposed`), 878 ACs trazados.
 - **Fuente de verdad de madurez**: `docs/RuscaDB-gap-register.md` (tabla por
   spec, stubs declarados y gaps residuales). Este documento no duplica ese
   estado para evitar drift.
-- Madurez declarada: **257 specs (257 `implemented` + 0 `proposed`), 257 `real` + 0 `stub` + 0 `placeholder`** (ML-KEM implementado; feature off por defecto, ver
+- Madurez declarada: **258 specs (258 `implemented` + 0 `proposed`), 258 `real` + 0 `stub` + 0 `placeholder`** (ML-KEM implementado; feature off por defecto, ver
   `docs/adr/ADR-0180-post-quantum.md`).
 - Contratos de dependencia declarados en `architecture.toml` (obligatorio).
 

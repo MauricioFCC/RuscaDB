@@ -81,6 +81,38 @@ fn test_ac_0262_05_policy_and_ci_wiring() {
     );
 }
 
+/// AC-0263-03: baseline de API versionado y gate cableado en T1/release/docs.
+#[test] // @spec AC-0263-03
+fn test_ac_0263_03_api_manifest_baseline_gate() {
+    let root = workspace_root();
+    assert!(
+        root.join("api-baseline.json").exists(),
+        "falta api-baseline.json"
+    );
+    let output = run_xtask(&["api-manifest", "--check", "api-baseline.json"]);
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        output.status.success(),
+        "api-manifest --check fallo: {stderr} {stdout}"
+    );
+    assert!(stdout.contains("[OK] api-manifest"), "{stdout}");
+    let command = "cargo xtask api-manifest --check api-baseline.json";
+    for (relative, label) in [
+        (".github/workflows/ci.yml", "ci.yml"),
+        (".github/workflows/release.yml", "release.yml"),
+        ("AGENTS.md", "AGENTS.md"),
+        ("docs/verification.md", "verification.md"),
+        ("docs/release-checklist.md", "release-checklist.md"),
+    ] {
+        let text = fs::read_to_string(root.join(relative)).expect(relative);
+        assert!(
+            text.contains(command),
+            "{label} no ejecuta/documenta `{command}`"
+        );
+    }
+}
+
 /// Los tres guards responden por CLI sobre el workspace real.
 #[test]
 fn guardians_cli_run_on_workspace() {
