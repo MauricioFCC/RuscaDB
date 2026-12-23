@@ -67,7 +67,9 @@ bom.json
 !.env.example
 .envrc
 *.pem
+!crates/ruscadb/tests/fixtures/tls/cert.pem
 *.key
+!crates/ruscadb/tests/fixtures/tls/key.pem
 *.p12
 *.pfx
 *.jks

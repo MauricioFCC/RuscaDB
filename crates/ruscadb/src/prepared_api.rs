@@ -7,7 +7,7 @@
 //! literales escapados.
 
 use ruscadb_core::RuscaError;
-use ruscadb_query::{Expr, Select, Statement, parse_statement};
+use ruscadb_query::{ConflictAction, ConflictValue, Expr, Select, Statement, parse_statement};
 
 use crate::database::Database;
 use crate::executor::Row;
@@ -135,51 +135,34 @@ impl Database {
 fn reusable_ast(sql: &str) -> Option<Statement> {
     let normalized = normalize_question_marks(sql)?;
     match parse_statement(&normalized).ok()? {
-        statement if is_simple_statement(&statement) => Some(statement),
+        statement @ (Statement::Select(_)
+        | Statement::Insert(_)
+        | Statement::Update(_)
+        | Statement::Delete(_)
+        | Statement::SetOp { .. }
+        | Statement::With { .. }) => Some(statement),
         _ => None,
     }
 }
 
-/// Sentencias cuyos nodos parametrizables son solo `Expr`.
-fn is_simple_statement(statement: &Statement) -> bool {
-    match statement {
-        Statement::Select(select) => is_simple_select(select),
-        Statement::Insert(insert) => insert.on_conflict.is_none(),
-        Statement::Update(_) | Statement::Delete(_) => true,
-        _ => false,
-    }
-}
-
-/// `SELECT` sin cláusulas que exijan reescribir nodos no-Expr.
-fn is_simple_select(select: &Select) -> bool {
-    select.join.is_none()
-        && select.from_derived.is_none()
-        && select.knn.is_none()
-        && select.traverse.is_none()
-        && select.order_by.is_none()
-        && select.windows.is_empty()
-        && select.expressions.is_empty()
-        && select.paths.is_empty()
-        && select.aggregates.is_empty()
-        && select.group_by.is_empty()
-        && select.having.is_empty()
-}
-
-/// Sustituye parámetros en los nodos `Expr` de la sentencia.
+/// Sustituye parámetros en los nodos `Expr`/subconsultas de la sentencia.
 fn bind_statement(statement: &Statement, params: &[ParamValue]) -> Option<Statement> {
     match statement {
-        Statement::Select(select) => {
-            let mut bound = select.clone();
-            if let Some(filter) = &select.filter {
-                bound.filter = Some(bind_expr(filter, params)?);
-            }
-            Some(Statement::Select(bound))
-        }
+        Statement::Select(select) => Some(Statement::Select(bind_select(select, params)?)),
         Statement::Insert(insert) => {
             let mut bound = insert.clone();
             for row in &mut bound.rows {
                 for value in row {
                     *value = bind_expr(value, params)?;
+                }
+            }
+            if let Some(conflict) = &mut bound.on_conflict
+                && let ConflictAction::DoUpdate(assignments) = &mut conflict.action
+            {
+                for (_, value) in assignments {
+                    if let ConflictValue::Literal(expression) = value {
+                        *expression = bind_expr(expression, params)?;
+                    }
                 }
             }
             Some(Statement::Insert(bound))
@@ -201,8 +184,52 @@ fn bind_statement(statement: &Statement, params: &[ParamValue]) -> Option<Statem
             }
             Some(Statement::Delete(bound))
         }
+        Statement::SetOp {
+            left,
+            op,
+            right,
+            all,
+        } => Some(Statement::SetOp {
+            left: Box::new(bind_statement(left, params)?),
+            op: *op,
+            right: Box::new(bind_statement(right, params)?),
+            all: *all,
+        }),
+        Statement::With { ctes, body } => {
+            let mut bound = ctes.clone();
+            for cte in &mut bound {
+                *cte.query = bind_statement(&cte.query, params)?;
+            }
+            Some(Statement::With {
+                ctes: bound,
+                body: Box::new(bind_statement(body, params)?),
+            })
+        }
         _ => None,
     }
+}
+
+/// Sustituye parámetros en un `SELECT` completo (incluidas subconsultas).
+fn bind_select(select: &Select, params: &[ParamValue]) -> Option<Select> {
+    let mut bound = select.clone();
+    if let Some(filter) = &select.filter {
+        bound.filter = Some(bind_expr(filter, params)?);
+    }
+    if let Some(derived) = &select.from_derived {
+        bound.from_derived = Some(Box::new(bind_select(derived, params)?));
+    }
+    for expression in &mut bound.expressions {
+        expression.expr = bind_expr(&expression.expr, params)?;
+    }
+    for having in &mut bound.having {
+        having.literal = bind_expr(&having.literal, params)?;
+    }
+    for aggregate in &mut bound.aggregates {
+        if let Some(expression) = &aggregate.expr {
+            aggregate.expr = Some(bind_expr(expression, params)?);
+        }
+    }
+    Some(bound)
 }
 
 /// Reescribe `?` como `$1..$n` fuera de cadenas y comentarios.
@@ -355,7 +382,20 @@ fn bind_expr(expr: &Expr, params: &[ParamValue]) -> Option<Expr> {
             Box::new(bind_expr(left, params)?),
             Box::new(bind_expr(right, params)?),
         ),
-        Expr::InSubquery { .. } | Expr::ScalarSubquery(_) | Expr::Exists { .. } => return None,
+        Expr::InSubquery {
+            expr,
+            query,
+            negated,
+        } => Expr::InSubquery {
+            expr: Box::new(bind_expr(expr, params)?),
+            query: Box::new(bind_select(query, params)?),
+            negated: *negated,
+        },
+        Expr::ScalarSubquery(query) => Expr::ScalarSubquery(Box::new(bind_select(query, params)?)),
+        Expr::Exists { query, negated } => Expr::Exists {
+            query: Box::new(bind_select(query, params)?),
+            negated: *negated,
+        },
         Expr::Int(_)
         | Expr::Float(_)
         | Expr::Text(_)
@@ -463,6 +503,53 @@ mod tests {
             db.execute("SELECT * FROM t WHERE id = 8")
                 .expect("select deleted")
                 .is_empty()
+        );
+
+        // JOIN, agregados y subconsultas también se bindean en el AST.
+        db.create_table(
+            "u",
+            vec![ColumnDef {
+                name: "k".to_string(),
+                col_type: ColumnType::Int,
+            }],
+        )
+        .expect("create u");
+        for id in [42, 7] {
+            db.insert(
+                "u",
+                ScalarMap::from([("k".to_string(), ScalarValue::Int(id))]),
+            )
+            .expect("insert u");
+        }
+        let join = db
+            .prepare("SELECT * FROM t JOIN u ON t.id = u.k WHERE k = $1")
+            .expect("join");
+        assert!(join.ast_reused());
+        assert_eq!(
+            db.execute_prepared(&join, &[ParamValue::Int(42)])
+                .expect("join")
+                .len(),
+            1
+        );
+        let aggregate = db
+            .prepare("SELECT COUNT(*) FROM t WHERE id = $1")
+            .expect("aggregate");
+        assert!(aggregate.ast_reused());
+        assert_eq!(
+            db.execute_prepared(&aggregate, &[ParamValue::Int(42)])
+                .expect("aggregate")
+                .len(),
+            1
+        );
+        let subquery = db
+            .prepare("SELECT * FROM t WHERE id IN (SELECT k FROM u WHERE k = $1)")
+            .expect("subquery");
+        assert!(subquery.ast_reused());
+        assert_eq!(
+            db.execute_prepared(&subquery, &[ParamValue::Int(42)])
+                .expect("subquery")
+                .len(),
+            1
         );
     }
 }

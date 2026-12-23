@@ -31,6 +31,9 @@ paths = [
   '''crates/ruscadb-crypto/''',
   # Especificaciones (SDD): describen contratos y ACs; sin credenciales.
   '''specs/''',
+  # Fixtures TLS de test (certificado autofirmado y clave de prueba localhost).
+  # No son secretos: solo válidos para tests, documentados en el README.
+  '''crates/ruscadb/tests/fixtures/tls/''',
   # Documentación de Markdown (README, SECURITY, CONTRIBUTING, docs guía).
   # Sin secretos por política; si alguna vez se pegara uno aquí, el secret
   # scanning de GitHub lo cubre en el push.

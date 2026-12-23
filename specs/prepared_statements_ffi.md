@@ -23,7 +23,7 @@ fr:
   - { id: FR-0211-02, desc: "ruscadb_execute_prepared(handle, stmt_id, params_json, out_buf, buf_len) -> c_int con params tipados" }
   - { id: FR-0211-03, desc: "ruscadb_prepare_free(handle, stmt_id) libera el statement del cache del handle" }
   - { id: FR-0211-04, desc: "ruscadb_capabilities() reporta los simbolos; drivers py/node exponen prepare/execute (WASM no tiene handle de motor, fuera de alcance)" }
-  - { id: FR-0211-05, desc: "SELECT/DML simples con $n o ? reutilizan el AST parseado (sin re-parsear por bind)" }
+  - { id: FR-0211-05, desc: "SELECT/DML/set-ops/CTE/joins/agregados/subconsultas con $n o ? reutilizan el AST parseado" }
 nf:
   - { id: NF-0211-01, desc: "catch_unwind en la frontera: ningun panic cruza el ABI" }
   - { id: NF-0211-02, desc: "tabla de statements por handle con generacion (anti use-after-free) y cota LRU 128" }
@@ -148,16 +148,16 @@ Trazabilidad: `test_ac_0211_<nn>_*`; `cargo xtask trace` los enlaza con los AC.
 - Wrapper Python: `prepare`, `execute_prepared`, `prepare_free`,
   `PreparedStatement` y `Connection`.
 - Tests `spec_0211` (9 ACs), incluida inyección como valor y ciclo de vida.
-- Extensión 2026-11-30: wrapper Node con `prepare`/`executePrepared`/
-  `prepareFree` (verificado contra la DLL); `SELECT`/DML simples con `$n` o `?`
-  reutilizan el AST (`PreparedHandle::ast_reused`); WASM no se implementa: el
-  módulo es stateless y no tiene handle de motor.
+- Extensión 2026-12-02: AST completo para `SELECT` (joins, agregados,
+  subconsultas, set-ops, CTE, derivadas), DML y `ON CONFLICT` con `$n`/`?`;
+  WASM no se implementa: el módulo es stateless y no tiene handle de motor.
 
 ## Riesgos
 
-- **Cobertura del AST**: `SELECT`/`INSERT`/`UPDATE`/`DELETE` simples con
-  `$n` o `?`; joins, agregados, subconsultas, `ON CONFLICT` y cláusulas no-Expr
-  caen al render de literales escapados.
+- **Cobertura del AST**: `SELECT` (joins, agregados, ventanas, set-ops, CTE,
+  derivadas y subconsultas), `INSERT`/`UPDATE`/`DELETE` y `ON CONFLICT` con
+  marcadores `$n` o `?`; solo cae al texto si el parser no produce una sentencia
+  bindeable.
 - **Doble formato de parámetros**: si el binding usa JSON y el motor usa
   `ParamValue`, el mapeo debe ser total (incluido `null` y float). Cubierto por
   AC-0211-08.
