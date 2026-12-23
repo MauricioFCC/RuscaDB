@@ -1,5 +1,5 @@
 ---
-id: SPEC-0222
+id: SPEC-0265
 feature: architecture_size_reduction
 status: proposed
 maturity: placeholder
@@ -33,37 +33,37 @@ boundaries:
     - reescribir algoritmos (solo extraccion mecanica de modulos)
     - bajar el umbral global de 800 lineas (decision separada)
 fr:
-  - { id: FR-0222-01, desc: "cada fichero del baseline > 800 se divide en submodulos cohesivos hasta quedar <= umbral, y su entrada se rebaja con `cargo xtask check-size --update` en el mismo cambio" }
-  - { id: FR-0222-02, desc: "la extraccion es mecanica: firmas publicas intactas; cualquier `pub` que pase a `pub(crate)`/`pub(super)` se justifica en el mensaje y en el diff" }
-  - { id: FR-0222-03, desc: "el orden es por riesgo/retorno: P0 ffi+table_api, P1 query+wal, P2 resto del core, P3 crates pequenos y xtask" }
-  - { id: FR-0222-04, desc: "un fichero que no se pueda dividir sin cambio de comportamiento se documenta en la seccion 'No viable' con la medicion y conserva su presupuesto congelado" }
+  - { id: FR-0265-01, desc: "cada fichero del baseline > 800 se divide en submodulos cohesivos hasta quedar <= umbral, y su entrada se rebaja con `cargo xtask check-size --update` en el mismo cambio" }
+  - { id: FR-0265-02, desc: "la extraccion es mecanica: firmas publicas intactas; cualquier `pub` que pase a `pub(crate)`/`pub(super)` se justifica en el mensaje y en el diff" }
+  - { id: FR-0265-03, desc: "el orden es por riesgo/retorno: P0 ffi+table_api, P1 query+wal, P2 resto del core, P3 crates pequenos y xtask" }
+  - { id: FR-0265-04, desc: "un fichero que no se pueda dividir sin cambio de comportamiento se documenta en la seccion 'No viable' con la medicion y conserva su presupuesto congelado" }
 nf:
-  - { id: NF-0222-01, desc: "equivalencia funcional: mismas suites y tests activos; sin tests borrados, ignorados ni relajados" }
-  - { id: NF-0222-02, desc: "sin dependencias ni unsafe nuevos; 0 cambios de formato persistido o de contrato C-ABI" }
-  - { id: NF-0222-03, desc: "docstrings ES en los modulos extraidos; errores WHAT+WHY+WHERE; sin `unwrap`/`expect` nuevos en produccion" }
-  - { id: NF-0222-04, desc: "cada corte deja `check-size` verde y el baseline solo baja; un fichero nuevo > 800 exige justificacion explicita" }
+  - { id: NF-0265-01, desc: "equivalencia funcional: mismas suites y tests activos; sin tests borrados, ignorados ni relajados" }
+  - { id: NF-0265-02, desc: "sin dependencias ni unsafe nuevos; 0 cambios de formato persistido o de contrato C-ABI" }
+  - { id: NF-0265-03, desc: "docstrings ES en los modulos extraidos; errores WHAT+WHY+WHERE; sin `unwrap`/`expect` nuevos en produccion" }
+  - { id: NF-0265-04, desc: "cada corte deja `check-size` verde y el baseline solo baja; un fichero nuevo > 800 exige justificacion explicita" }
 acceptance_criteria:
-  - id: AC-0222-01
+  - id: AC-0265-01
     given: un fichero del baseline (p. ej. ruscadb-ffi/src/lib.rs con 2829 lineas)
     when: se extraen sus clusters cohesivos a submodulos y se regenera el baseline
     then: "`cargo xtask check-size` lo reporta <= 800 y `size-baseline.txt` ya no lo lista (o lista un valor menor)"
-  - id: AC-0222-02
+  - id: AC-0265-02
     given: el corte aplicado
     when: se ejecuta la suite completa y se revisa el diff de firmas publicas
     then: "0 fallos, mismos tests activos y el diff de lineas `pub` no elimina ni cambia firmas publicas"
-  - id: AC-0222-03
+  - id: AC-0265-03
     given: los submodulos extraidos
     when: se ejecutan `audit`, `trace` y `contract`
     then: "0 ACs sin prueba, 0 marcas `todo!`/`unimplemented!` y los ACs existentes siguen trazados"
-  - id: AC-0222-04
+  - id: AC-0265-04
     given: el arbol tras el corte
     when: se ejecutan `check-architecture` y `check-unsafe`
     then: "0 ciclos, 0 aristas prohibidas y 0 usos de unsafe sobre presupuesto"
-  - id: AC-0222-05
+  - id: AC-0265-05
     given: el corte cerrado
     when: se ejecuta `python scripts/check_docs.py`
     then: "documentacion de arquitectura/verificacion actualizada y 0 incidencias de enlaces o rutas"
-  - id: AC-0222-06
+  - id: AC-0265-06
     given: un fichero marcado como no viable
     when: se cierra el corte
     then: "la seccion 'No viable' cita la medicion y el motivo, y el presupuesto no crece"
@@ -86,7 +86,7 @@ sandbox:
   - cargo test --workspace --all-features --locked
 ---
 
-# Spec SDD - Reduccion de tamano por fichero (SPEC-0222)
+# Spec SDD - Reduccion de tamano por fichero (SPEC-0265)
 
 ## Outcome medible
 

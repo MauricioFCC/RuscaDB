@@ -21,6 +21,8 @@ use crate::executor::{Row, is_visible};
 use crate::heap::{heap_read, heap_scan};
 use crate::index::index_lookup_eq;
 
+mod spill;
+
 /// Lados resueltos del `ON`: exterior (`FROM`) e interior (`JOIN`).
 struct JoinSides {
     /// Definición de la tabla exterior (`FROM`).
@@ -128,6 +130,12 @@ pub(crate) fn execute_join_at(
         return cross_join(database, select, join, snapshot);
     }
     let sides = resolve_sides(database, select, join)?;
+    if join.kind != JoinKind::Cross
+        && let Some(budget) = database.memory_budget()
+        && sides.inner.pages.len().saturating_mul(4096) > budget.max(1) / 2
+    {
+        return spill::execute(database, select, join, snapshot, &sides, budget);
+    }
     let outer_rows = visible_records(database, &sides.outer, snapshot)?;
     let inner_rows = visible_records(database, &sides.inner, snapshot)?;
     let mut merged = Vec::new();
@@ -693,7 +701,7 @@ fn apply_join_filter_and_sort(merged: &[Row], select: &Select) -> Result<Vec<Row
         out.sort_by(|left, right| {
             let left_value = join_row_value(left, &order_by.column).unwrap_or(ScalarValue::Null);
             let right_value = join_row_value(right, &order_by.column).unwrap_or(ScalarValue::Null);
-            let ordering = compare_join_scalars(&left_value, &right_value);
+            let ordering = crate::executor::topk::compare_order(&left_value, &right_value, false);
             if order_by.desc {
                 ordering.reverse()
             } else {
@@ -757,7 +765,7 @@ fn compare_join_values(
     if *left == ScalarValue::Null || *right == ScalarValue::Null {
         return Ok(false);
     }
-    let ordering = compare_join_scalars(left, right);
+    let ordering = crate::executor::topk::compare_order(left, right, false);
     Ok(match operation {
         CompareOp::Eq => ordering == Ordering::Equal,
         CompareOp::NotEq => ordering != Ordering::Equal,
@@ -766,25 +774,4 @@ fn compare_join_values(
         CompareOp::Gt => ordering == Ordering::Greater,
         CompareOp::GtEq => ordering != Ordering::Less,
     })
-}
-
-/// Ordena dos escalares del JOIN (SPEC-0108).
-fn compare_join_scalars(left: &ScalarValue, right: &ScalarValue) -> Ordering {
-    match (left, right) {
-        (ScalarValue::Int(first), ScalarValue::Int(second)) => first.cmp(second),
-        (ScalarValue::Float(first), ScalarValue::Float(second)) => {
-            first.partial_cmp(second).unwrap_or(Ordering::Less)
-        }
-        (ScalarValue::Int(number), ScalarValue::Float(other)) => (*number as f64)
-            .partial_cmp(other)
-            .unwrap_or(Ordering::Less),
-        (ScalarValue::Float(other), ScalarValue::Int(number)) => other
-            .partial_cmp(&(*number as f64))
-            .unwrap_or(Ordering::Less),
-        (ScalarValue::Text(first), ScalarValue::Text(second)) => first.cmp(second),
-        (ScalarValue::Bool(first), ScalarValue::Bool(second)) => first.cmp(second),
-        (ScalarValue::Null, _) => Ordering::Less,
-        (_, ScalarValue::Null) => Ordering::Greater,
-        _ => Ordering::Equal,
-    }
 }

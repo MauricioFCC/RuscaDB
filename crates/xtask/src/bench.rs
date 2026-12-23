@@ -82,38 +82,7 @@ pub fn evaluate(
     thresholds.validate()?;
     let baseline = metrics(baseline)?;
     let head = metrics(head)?;
-    let mut failures = Vec::new();
-    for name in baseline.keys() {
-        if !head.contains_key(name) {
-            failures.push(format!(
-                "benchmark '{name}' ausente en head (cobertura reducida)"
-            ));
-        }
-    }
-    for (name, candidate) in &head {
-        let Some(base) = baseline.get(name) else {
-            failures.push(format!("benchmark '{name}' ausente en baseline"));
-            continue;
-        };
-        if base.qps > 0.0 {
-            let floor = base.qps * (1.0 - thresholds.max_qps_drop_pct / 100.0);
-            if candidate.qps < floor {
-                failures.push(format!(
-                    "{name}: QPS {:.2} < piso {:.2} (base {:.2}, caída > {:.1}%)",
-                    candidate.qps, floor, base.qps, thresholds.max_qps_drop_pct
-                ));
-            }
-        }
-        if base.p95_ms > 0.0 {
-            let ceiling = base.p95_ms * (1.0 + thresholds.max_p95_increase_pct / 100.0);
-            if candidate.p95_ms > ceiling {
-                failures.push(format!(
-                    "{name}: p95 {:.2}ms > techo {:.2}ms (base {:.2}ms, subida > {:.1}%)",
-                    candidate.p95_ms, ceiling, base.p95_ms, thresholds.max_p95_increase_pct
-                ));
-            }
-        }
-    }
+    let failures = collect_failures(&baseline, &head, thresholds);
     if failures.is_empty() {
         Ok(format!(
             "[OK] bench-gate: {} benchmarks sin regresión",
@@ -124,6 +93,71 @@ pub fn evaluate(
             "[FAIL] bench-gate:\n  - {}",
             failures.join("\n  - ")
         ))
+    }
+}
+
+/// Compara baseline y head y devuelve las regresiones detectadas.
+fn collect_failures(
+    baseline: &BTreeMap<String, BenchMetric>,
+    head: &BTreeMap<String, BenchMetric>,
+    thresholds: &BenchThresholds,
+) -> Vec<String> {
+    let mut failures = Vec::new();
+    for name in baseline.keys() {
+        if !head.contains_key(name) {
+            failures.push(format!(
+                "benchmark '{name}' ausente en head (cobertura reducida)"
+            ));
+        }
+    }
+    for (name, candidate) in head {
+        let Some(base) = baseline.get(name) else {
+            failures.push(format!("benchmark '{name}' ausente en baseline"));
+            continue;
+        };
+        check_qps(name, base, candidate, thresholds, &mut failures);
+        check_p95(name, base, candidate, thresholds, &mut failures);
+    }
+    failures
+}
+
+/// Registra regresion de QPS si cae por debajo del piso permitido.
+fn check_qps(
+    name: &str,
+    base: &BenchMetric,
+    candidate: &BenchMetric,
+    thresholds: &BenchThresholds,
+    failures: &mut Vec<String>,
+) {
+    if base.qps <= 0.0 {
+        return;
+    }
+    let floor = base.qps * (1.0 - thresholds.max_qps_drop_pct / 100.0);
+    if candidate.qps < floor {
+        failures.push(format!(
+            "{name}: QPS {:.2} < piso {:.2} (base {:.2}, caida > {:.1}%)",
+            candidate.qps, floor, base.qps, thresholds.max_qps_drop_pct
+        ));
+    }
+}
+
+/// Registra regresion de p95 si supera el techo permitido.
+fn check_p95(
+    name: &str,
+    base: &BenchMetric,
+    candidate: &BenchMetric,
+    thresholds: &BenchThresholds,
+    failures: &mut Vec<String>,
+) {
+    if base.p95_ms <= 0.0 {
+        return;
+    }
+    let ceiling = base.p95_ms * (1.0 + thresholds.max_p95_increase_pct / 100.0);
+    if candidate.p95_ms > ceiling {
+        failures.push(format!(
+            "{name}: p95 {:.2}ms > techo {:.2}ms (base {:.2}ms, subida > {:.1}%)",
+            candidate.p95_ms, ceiling, base.p95_ms, thresholds.max_p95_increase_pct
+        ));
     }
 }
 
@@ -138,34 +172,38 @@ fn metrics(value: &Value) -> Result<BTreeMap<String, BenchMetric>, String> {
     }
     let mut out = BTreeMap::new();
     for item in array {
-        let name = item
-            .get("name")
-            .and_then(Value::as_str)
-            .ok_or_else(|| "benchmark sin 'name'".to_string())?;
-        let qps = item
-            .get("qps")
-            .and_then(Value::as_f64)
-            .ok_or_else(|| format!("benchmark '{name}' sin 'qps' numérico"))?;
-        let p95_ms = item
-            .get("p95_ms")
-            .and_then(Value::as_f64)
-            .ok_or_else(|| format!("benchmark '{name}' sin 'p95_ms' numérico"))?;
-        if !qps.is_finite() || qps < 0.0 {
-            return Err(format!("benchmark '{name}' con 'qps' inválido ({qps})"));
-        }
-        if !p95_ms.is_finite() || p95_ms < 0.0 {
-            return Err(format!(
-                "benchmark '{name}' con 'p95_ms' inválido ({p95_ms})"
-            ));
-        }
-        if out
-            .insert(name.to_string(), BenchMetric { qps, p95_ms })
-            .is_some()
-        {
+        let (name, metric) = parse_metric(item)?;
+        if out.insert(name.clone(), metric).is_some() {
             return Err(format!("benchmark duplicado '{name}'"));
         }
     }
     Ok(out)
+}
+
+/// Valida un item `{name, qps, p95_ms}` y devuelve `(nombre, metrica)`.
+fn parse_metric(item: &Value) -> Result<(String, BenchMetric), String> {
+    let name = item
+        .get("name")
+        .and_then(Value::as_str)
+        .ok_or_else(|| "benchmark sin 'name'".to_string())?
+        .to_string();
+    let qps = item
+        .get("qps")
+        .and_then(Value::as_f64)
+        .ok_or_else(|| format!("benchmark '{name}' sin 'qps' numérico"))?;
+    let p95_ms = item
+        .get("p95_ms")
+        .and_then(Value::as_f64)
+        .ok_or_else(|| format!("benchmark '{name}' sin 'p95_ms' numérico"))?;
+    if !qps.is_finite() || qps < 0.0 {
+        return Err(format!("benchmark '{name}' con 'qps' inválido ({qps})"));
+    }
+    if !p95_ms.is_finite() || p95_ms < 0.0 {
+        return Err(format!(
+            "benchmark '{name}' con 'p95_ms' inválido ({p95_ms})"
+        ));
+    }
+    Ok((name, BenchMetric { qps, p95_ms }))
 }
 
 #[cfg(test)]

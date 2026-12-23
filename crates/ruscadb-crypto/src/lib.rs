@@ -30,11 +30,14 @@
 
 /// Keystore KMS-lite de sesiones MCP (SPEC-0088): emisión/validación de
 /// tokens AEAD con rotación de keys y persistencia versionada.
+pub mod audit;
 pub mod keystore;
 
 /// ML-KEM FIPS 203 + híbrido X25519+ML-KEM (SPEC-0180, opt-in).
 #[cfg(feature = "post-quantum")]
 pub mod ml_kem;
+
+pub use audit::{audit_report, post_quantum_enabled};
 
 #[cfg(feature = "post-quantum")]
 pub use ml_kem::{

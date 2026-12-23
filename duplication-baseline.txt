@@ -1,0 +1,2 @@
+# Ratchet de duplicacion (SPEC-0263): solo baja; regenera con `cargo xtask check-duplication --update`.
+# Formato: ruta_a::ruta_b|lineas_duplicadas_totales.

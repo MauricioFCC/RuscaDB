@@ -1,0 +1,8 @@
+site_name: RuscaDB
+docs_dir: docs
+nav:
+  - English:
+      - Index: en/index.md
+      - Quickstart: en/quickstart.md
+      - Limits: en/limits.md
+# fuente bilingue: docs/en/ (la documentacion primaria en espanol vive en docs/)

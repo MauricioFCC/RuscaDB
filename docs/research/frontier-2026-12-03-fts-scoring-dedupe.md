@@ -61,10 +61,10 @@ este corte; queda como gap declarado.
 | Gap | Estado |
 |---|---|
 | Duplicado de Levenshtein en `fts_scoring` | **Se cierra** con H1. |
-| Unidad bytes vs caracteres en la normalización | **Se cierra** con H1 (longitud en caracteres) en `FuzzyScorer` y en `FuzzyMatcher::similarity` (`AC-0223-05`). |
+| Unidad bytes vs caracteres en la normalización | **Se cierra** con H1 (longitud en caracteres) en `FuzzyScorer` y en `FuzzyMatcher::similarity` (`AC-0264-05`). |
 | Normalización Unicode (NFC/NFD) | Abierto; requiere spec propia y dependencia. |
 | Otras copias de la distancia | `fts_advanced` y `fts_scoring` eran las dos únicas (`rg levenshtein`); no hay más. |
 
 ## 5. Decisión
 
-Adoptar **H1**. Spec: `specs/fts_scoring_dedupe.md` (`AC-0223-01..04`).
+Adoptar **H1**. Spec: `specs/fts_scoring_dedupe.md` (`AC-0264-01..04`).

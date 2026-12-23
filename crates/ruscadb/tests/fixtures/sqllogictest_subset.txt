@@ -1,0 +1,5 @@
+# corpus sqllogictest-subset (SPEC-0245)
+select 2+2|4
+select 10-3|7
+select 6*7|42
+select 5*5|25

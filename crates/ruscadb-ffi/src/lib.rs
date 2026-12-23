@@ -27,6 +27,12 @@ use std::path::PathBuf;
 use std::sync::{Mutex, MutexGuard, OnceLock};
 
 use ruscadb::{ColumnType, Database, DbConfig, PAGE_SIZE, Page, PageId};
+mod helpers;
+
+use helpers::{
+    record_args, sql_query_arg, store_handle, table_and_query_check, write_lines_json,
+    write_rows_json,
+};
 
 /// Código de retorno: operación exitosa.
 pub const RC_OK: c_int = 0;
@@ -1285,8 +1291,8 @@ fn parse_scalar(v: &serde_json::Value) -> Option<ruscadb::ScalarValue> {
         serde_json::Value::Null => Some(ruscadb::ScalarValue::Null),
         serde_json::Value::Bool(b) => Some(ruscadb::ScalarValue::Bool(*b)),
         serde_json::Value::Number(n) => {
-            if n.is_i64() {
-                Some(ruscadb::ScalarValue::Int(n.as_i64().unwrap()))
+            if let Some(value) = n.as_i64() {
+                Some(ruscadb::ScalarValue::Int(value))
             } else {
                 Some(ruscadb::ScalarValue::Float(n.as_f64().unwrap_or(0.0)))
             }
@@ -1576,20 +1582,14 @@ pub extern "C" fn ruscadb_execute_at(
     buf_len: usize,
 ) -> c_int {
     guard_ffi(|| {
-        if sql.is_null() {
-            set_last_error("ruscadb_execute_at: sql nulo");
-            return RC_NULL_POINTER;
-        }
-        let query = unsafe { CStr::from_ptr(sql) }
-            .to_string_lossy()
-            .into_owned();
+        let query = match sql_query_arg(sql, "ruscadb_execute_at") {
+            Ok(query) => query,
+            Err(code) => return code,
+        };
         resolve(with_handle(handle, |reference| {
             let mut db = lock_handle(reference);
             match db.execute_at_lsn(&query, snapshot_tx_id) {
-                Ok(rows) => {
-                    let json = serde_json::to_string(&rows).unwrap_or_else(|_| "[]".to_string());
-                    write_string_out(&json, out_buf, buf_len)
-                }
+                Ok(rows) => write_rows_json(&rows, out_buf, buf_len),
                 Err(e) => {
                     set_last_error(&format!("ruscadb_execute_at: {e}"));
                     RC_DOMAIN_ERROR
@@ -1629,15 +1629,7 @@ pub extern "C" fn ruscadb_open_encrypted(
         config.encryption = Some(encryption);
         match Database::open(config) {
             Ok(database) => {
-                let handle = Box::new(RuscadbHandle {
-                    magic: HANDLE_MAGIC,
-                    data_path: data_path_buf.clone(),
-                    database: Mutex::new(database),
-                    prepared: Mutex::new(PreparedCache::default()),
-                });
-                let raw = Box::into_raw(handle);
-                register(raw as usize);
-                unsafe { core::ptr::write(out_handle, raw) };
+                store_handle(database, data_path_buf.clone(), out_handle);
                 RC_OK
             }
             Err(error) => {
@@ -1775,24 +1767,11 @@ pub extern "C" fn ruscadb_delete_record(
     rid: *const c_char,
 ) -> c_int {
     guard_ffi(|| {
-        if table.is_null() || rid.is_null() {
-            set_last_error("ruscadb_delete_record: puntero nulo");
-            return RC_NULL_POINTER;
-        }
-        let table_name = unsafe { CStr::from_ptr(table) }
-            .to_string_lossy()
-            .into_owned();
-        let rid_text = unsafe { CStr::from_ptr(rid) }
-            .to_string_lossy()
-            .into_owned();
+        let (table_name, record_id) = match record_args(table, rid, "ruscadb_delete_record") {
+            Ok(args) => args,
+            Err(code) => return code,
+        };
         resolve(with_handle(handle, |reference| {
-            let record_id = match ruscadb::RecordId::from_string(&rid_text) {
-                Ok(id) => id,
-                Err(e) => {
-                    set_last_error(&format!("ruscadb_delete_record: id invalido: {e}"));
-                    return RC_DOMAIN_ERROR;
-                }
-            };
             let mut db = lock_handle(reference);
             match db.delete(&table_name, &record_id) {
                 Ok(changed) => {
@@ -1824,24 +1803,11 @@ pub extern "C" fn ruscadb_get_record(
     buf_len: usize,
 ) -> c_int {
     guard_ffi(|| {
-        if table.is_null() || rid.is_null() {
-            set_last_error("ruscadb_get_record: puntero nulo");
-            return RC_NULL_POINTER;
-        }
-        let table_name = unsafe { CStr::from_ptr(table) }
-            .to_string_lossy()
-            .into_owned();
-        let rid_text = unsafe { CStr::from_ptr(rid) }
-            .to_string_lossy()
-            .into_owned();
+        let (table_name, record_id) = match record_args(table, rid, "ruscadb_get_record") {
+            Ok(args) => args,
+            Err(code) => return code,
+        };
         resolve(with_handle(handle, |reference| {
-            let record_id = match ruscadb::RecordId::from_string(&rid_text) {
-                Ok(id) => id,
-                Err(e) => {
-                    set_last_error(&format!("ruscadb_get_record: id invalido: {e}"));
-                    return RC_DOMAIN_ERROR;
-                }
-            };
             let mut db = lock_handle(reference);
             match db.get_record(&table_name, &record_id) {
                 Ok(Some(record)) => {
@@ -2055,20 +2021,14 @@ pub extern "C" fn ruscadb_explain(
     buf_len: usize,
 ) -> c_int {
     guard_ffi(|| {
-        if sql.is_null() {
-            set_last_error("ruscadb_explain: sql nulo");
-            return RC_NULL_POINTER;
-        }
-        let query = unsafe { CStr::from_ptr(sql) }
-            .to_string_lossy()
-            .into_owned();
+        let query = match sql_query_arg(sql, "ruscadb_explain") {
+            Ok(query) => query,
+            Err(code) => return code,
+        };
         resolve(with_handle(handle, |reference| {
             let mut db = lock_handle(reference);
             match db.explain(&query) {
-                Ok(lines) => {
-                    let json = serde_json::to_string(&lines).unwrap_or_else(|_| "[]".to_string());
-                    write_string_out(&json, out_buf, buf_len)
-                }
+                Ok(lines) => write_lines_json(&lines, out_buf, buf_len),
                 Err(e) => {
                     set_last_error(&format!("ruscadb_explain: {e}"));
                     RC_DOMAIN_ERROR
@@ -2186,13 +2146,10 @@ pub extern "C" fn ruscadb_search_bq(
     buf_len: usize,
 ) -> c_int {
     guard_ffi(|| {
-        if table.is_null() || query.is_null() {
-            set_last_error("ruscadb_search_bq: puntero nulo (table/query)");
-            return RC_NULL_POINTER;
-        }
-        let table_name = unsafe { CStr::from_ptr(table) }
-            .to_string_lossy()
-            .into_owned();
+        let table_name = match table_and_query_check(table, query, "ruscadb_search_bq") {
+            Ok(name) => name,
+            Err(code) => return code,
+        };
         // SAFETY: el llamador garantiza que `query` apunta a `dim` floats.
         let query_vector = unsafe { std::slice::from_raw_parts(query, dim) };
         resolve(with_handle(handle, |reference| {
@@ -2285,13 +2242,10 @@ pub extern "C" fn ruscadb_search_quantized(
     buf_len: usize,
 ) -> c_int {
     guard_ffi(|| {
-        if table.is_null() || query.is_null() {
-            set_last_error("ruscadb_search_quantized: puntero nulo (table/query)");
-            return RC_NULL_POINTER;
-        }
-        let table_name = unsafe { CStr::from_ptr(table) }
-            .to_string_lossy()
-            .into_owned();
+        let table_name = match table_and_query_check(table, query, "ruscadb_search_quantized") {
+            Ok(name) => name,
+            Err(code) => return code,
+        };
         // SAFETY: el llamador garantiza que `query` apunta a `dim` floats.
         let query_vector = unsafe { std::slice::from_raw_parts(query, dim) };
         resolve(with_handle(handle, |reference| {
@@ -2394,15 +2348,7 @@ pub extern "C" fn ruscadb_open_opts(
         };
         match opened {
             Ok(database) => {
-                let handle = Box::new(RuscadbHandle {
-                    magic: HANDLE_MAGIC,
-                    data_path: data_path_buf.clone(),
-                    database: Mutex::new(database),
-                    prepared: Mutex::new(PreparedCache::default()),
-                });
-                let raw = Box::into_raw(handle);
-                register(raw as usize);
-                unsafe { core::ptr::write(out_handle, raw) };
+                store_handle(database, data_path_buf.clone(), out_handle);
                 RC_OK
             }
             Err(error) => {

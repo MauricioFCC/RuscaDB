@@ -22,6 +22,8 @@ pub enum FrontendMessage {
     Terminate,
     /// Sincronizacion (`S`).
     Sync,
+    /// Password message (`p`) del flujo de autenticacion.
+    Password(String),
 }
 
 /// Mensaje del servidor.
@@ -29,6 +31,8 @@ pub enum FrontendMessage {
 pub enum BackendMessage {
     /// Autenticacion aceptada.
     AuthenticationOk,
+    /// Solicitud de password en claro (`R` codigo 3).
+    AuthenticationCleartextPassword,
     /// Parametro de sesion (`S`).
     ParameterStatus(String, String),
     /// Descripcion de columnas (`T`).
@@ -85,6 +89,22 @@ impl PgWireServer {
             return Err("pgwire: cabecera truncada".to_string());
         }
         let tag = bytes[0];
+        if tag == b'p' {
+            let length = i32::from_be_bytes([bytes[1], bytes[2], bytes[3], bytes[4]]);
+            if length < 4 {
+                return Err("pgwire: longitud de password invalida".to_string());
+            }
+            let total = 1 + length as usize;
+            if bytes.len() < total {
+                return Err("pgwire: password truncado".to_string());
+            }
+            let payload = &bytes[5..total];
+            let text = payload.strip_suffix(&[0]).unwrap_or(payload);
+            return Ok((
+                FrontendMessage::Password(String::from_utf8_lossy(text).into_owned()),
+                total,
+            ));
+        }
         if matches!(tag, b'Q' | b'X' | b'S') {
             let length = i32::from_be_bytes([bytes[1], bytes[2], bytes[3], bytes[4]]);
             if length < 4 {
@@ -144,6 +164,7 @@ impl PgWireServer {
     pub fn encode_backend(message: &BackendMessage) -> Vec<u8> {
         match message {
             BackendMessage::AuthenticationOk => frame(b'R', &0i32.to_be_bytes()),
+            BackendMessage::AuthenticationCleartextPassword => frame(b'R', &3i32.to_be_bytes()),
             BackendMessage::ParameterStatus(key, value) => {
                 let mut payload = Vec::new();
                 payload.extend_from_slice(key.as_bytes());

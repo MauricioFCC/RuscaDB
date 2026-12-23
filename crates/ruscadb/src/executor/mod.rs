@@ -34,7 +34,9 @@ mod graph_paths;
 mod knn;
 mod plan;
 mod rows;
+pub(crate) mod streaming;
 mod subquery;
+pub(crate) mod topk;
 mod vtable;
 mod window;
 

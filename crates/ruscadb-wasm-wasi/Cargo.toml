@@ -1,0 +1,21 @@
+[package]
+publish = false
+name = "ruscadb-wasm-wasi"
+description = "Reactor WASI de RuscaDB para navegador (ABI C + shim WASI/IndexedDB)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[lints]
+workspace = true
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+ruscadb = { path = "../ruscadb" }
+ruscadb-wasm = { path = "../ruscadb-wasm", features = ["engine"] }
+serde_json = { workspace = true }

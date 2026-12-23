@@ -117,23 +117,12 @@ pub fn evaluate(output: &str) -> RedVerdict {
     let mut saw_result = false;
     for line in output.lines() {
         let line = line.trim();
-        if line.starts_with("error[E") || line.starts_with("error:") {
+        if is_compile_error(line) {
             return RedVerdict::Red;
         }
         if let Some(rest) = line.strip_prefix("test result:") {
             saw_result = true;
-            for part in rest.split(';') {
-                let tokens: Vec<&str> = part.split_whitespace().collect();
-                if tokens.len() < 2 {
-                    continue;
-                }
-                let value = tokens[tokens.len() - 2].parse::<u64>().unwrap_or(0);
-                match tokens[tokens.len() - 1] {
-                    "passed" => passed += value,
-                    "failed" => failed += value,
-                    _ => {}
-                }
-            }
+            accumulate_result_line(rest, &mut passed, &mut failed);
         }
     }
     if failed > 0 {
@@ -143,6 +132,27 @@ pub fn evaluate(output: &str) -> RedVerdict {
         return RedVerdict::Missing;
     }
     RedVerdict::AlreadyPassing
+}
+
+/// `true` si la linea reporta un error de compilacion de `cargo test`.
+fn is_compile_error(line: &str) -> bool {
+    line.starts_with("error[E") || line.starts_with("error:")
+}
+
+/// Suma los contadores `passed`/`failed` de una linea `test result:`.
+fn accumulate_result_line(rest: &str, passed: &mut u64, failed: &mut u64) {
+    for part in rest.split(';') {
+        let tokens: Vec<&str> = part.split_whitespace().collect();
+        if tokens.len() < 2 {
+            continue;
+        }
+        let value = tokens[tokens.len() - 2].parse::<u64>().unwrap_or(0);
+        match tokens[tokens.len() - 1] {
+            "passed" => *passed += value,
+            "failed" => *failed += value,
+            _ => {}
+        }
+    }
 }
 
 #[cfg(test)]

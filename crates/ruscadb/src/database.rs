@@ -27,6 +27,8 @@ use crate::heap::RowLocator;
 use crate::indexes::TableIndexes;
 use crate::lock::LockGuard;
 
+pub(crate) mod wal_checkpoint;
+
 const COUNT_SIZE: usize = 4;
 const ID_SIZE: usize = 8;
 
@@ -53,16 +55,17 @@ pub struct DbConfig {
     pub fsync_policy: FsyncPolicy,
     /// Tope de filas devueltas por `execute` (`None` = sin tope, SPEC-0189).
     pub max_result_rows: Option<usize>,
-    /// Timeout de query en ms (reservado; se aplica en el planner en una fase
-    /// posterior, SPEC-0189).
+    /// Timeout de query en ms (reservado, SPEC-0189).
     pub query_timeout_ms: Option<u64>,
     /// Presupuesto de memoria en bytes para staging de lotes (SPEC-0212).
     pub max_memory_bytes: Option<usize>,
+    /// Omite el lock del sidecar `.lock` (WASI/WASM); por defecto `false`.
+    pub skip_lock: bool,
+    /// Directorio base para temporales de spill de join (`None` = temp del SO).
+    pub spill_dir: Option<PathBuf>,
 }
-
 impl DbConfig {
     /// Crea una configuración de apertura (sin cifrado ni blob store).
-    ///
     /// La política de fsync por defecto es [`FsyncPolicy::Full`] (idéntica al
     /// comportamiento histórico, SPEC-0081, NF-0081-03).
     ///
@@ -79,10 +82,11 @@ impl DbConfig {
             max_result_rows: None,
             query_timeout_ms: None,
             max_memory_bytes: None,
+            skip_lock: false,
+            spill_dir: None,
         }
     }
 }
-
 /// Entrada de la caché de planes (SPEC-0203).
 #[derive(Debug, Clone)]
 pub(crate) struct CachedPlan {
@@ -91,7 +95,6 @@ pub(crate) struct CachedPlan {
     /// Época de mutaciones al planificar.
     pub(crate) epoch: u64,
 }
-
 /// Capacidad máxima de la caché de planes.
 pub(crate) const PLAN_CACHE_CAPACITY: usize = 64;
 
@@ -139,6 +142,8 @@ pub struct Database {
     pub(crate) max_result_rows: Option<usize>,
     /// Presupuesto de memoria para lotes (SPEC-0212).
     pub(crate) max_memory_bytes: Option<usize>,
+    /// Directorio base para spill de join.
+    pub(crate) spill_dir: Option<PathBuf>,
     /// Timeout de query en ms (SPEC-0189).
     pub(crate) query_timeout_ms: Option<u64>,
     /// Overlay WAL en modo cifrado (SPEC-0106): `page_id -> (lsn, offset)`.
@@ -179,10 +184,13 @@ pub struct Database {
     pub(crate) plan_cache_hits: u64,
     pub(crate) plan_cache_misses: u64,
     /// Vistas materializadas persistidas en `<data>.views.json` (SPEC-0149).
+    #[cfg(feature = "materialized-views")]
     pub(crate) materialized_views: BTreeMap<String, crate::materialized_view::MaterializedView>,
     /// Ruta del sidecar de vistas materializadas.
+    #[cfg(feature = "materialized-views")]
     pub(crate) views_path: PathBuf,
     /// Cache exacto de resultados RQL (SPEC-0159).
+    #[cfg(feature = "query-cache")]
     pub(crate) query_cache: crate::query_cache::QueryCache,
     /// Rol de instancia para RBAC (SPEC-0066): Admin por defecto.
     pub(crate) role: Role,
@@ -196,10 +204,16 @@ pub struct Database {
     pub(crate) audit_last_nanos: u64,
     /// Ruta del audit persistido `<data>.audit.jsonl` (SPEC-0073).
     pub(crate) audit_path: PathBuf,
+    /// Ultimo hash de la cadena de audit persistida (SPEC-0258); vacio = genesis.
+    pub(crate) audit_chain_hash: String,
     /// Ruta del caché semántico persistido `<data>.cache.json` (SPEC-0093).
     pub(crate) cache_path: PathBuf,
     /// Pipeline de blobs (SPEC-0067): cola FIFO de análisis.
     pub(crate) blob_pipeline: BlobPipeline,
+    /// Buffer de spans OTLP opcional (SPEC-0256): OFF por defecto.
+    pub(crate) span_collector: Option<crate::otel_traces::SpanHandle>,
+    /// Agregados OHLCV continuos persistidos en `<data>.ts_ohlcv.json` (SPEC-0260).
+    pub(crate) ts_aggregates: BTreeMap<String, crate::ts_materialized::OhlcvAggregate>,
     /// Guard RAII del lock cross-proceso `<data>.lock` (SPEC-0076).
     ///
     /// Mantiene el lock exclusivo no-bloqueante mientras la `Database` viva; al
@@ -209,7 +223,6 @@ pub struct Database {
     /// Modo solo lectura (SPEC-0109): sin lock exclusivo, escrituras rechazadas.
     read_only: bool,
 }
-
 impl Database {
     /// Abre (o crea) la base y ejecuta el recovery antes de servir I/O.
     ///
@@ -253,7 +266,6 @@ impl Database {
     pub fn open(config: DbConfig) -> Result<Self, RuscaError> {
         Self::open_with(config, false)
     }
-
     /// Abre la base en modo solo lectura (sin lock exclusivo, SPEC-0109).
     ///
     /// Permite a varios procesos leer la misma base concurrentemente mientras
@@ -263,12 +275,10 @@ impl Database {
     pub fn open_readonly(config: DbConfig) -> Result<Self, RuscaError> {
         Self::open_with(config, true)
     }
-
     /// Indica si la base se abrió en modo solo lectura (SPEC-0109).
     pub fn is_read_only(&self) -> bool {
         self.read_only
     }
-
     /// Rechaza una operación de escritura en modo solo lectura (SPEC-0109).
     pub fn ensure_writable(&self, operation: &str) -> Result<(), RuscaError> {
         if self.read_only {
@@ -306,7 +316,7 @@ impl Database {
         let manifest_path = manifest_path_for(&config.data_path);
         // Lock cross-proceso (SPEC-0076): solo en modo write. En modo solo
         // lectura no se adquiere (permite lectores concurrentes, SPEC-0109).
-        let lock = if read_only {
+        let lock = if read_only || config.skip_lock {
             None
         } else {
             Some(LockGuard::acquire(&config.data_path)?)
@@ -345,6 +355,7 @@ impl Database {
             rows_returned: 0,
             max_result_rows: config.max_result_rows,
             max_memory_bytes: config.max_memory_bytes,
+            spill_dir: config.spill_dir,
             query_timeout_ms: config.query_timeout_ms,
             wal_overlay: HashMap::new(),
             blobs,
@@ -362,8 +373,11 @@ impl Database {
             plan_cache_order: std::collections::VecDeque::new(),
             plan_cache_hits: 0,
             plan_cache_misses: 0,
+            #[cfg(feature = "materialized-views")]
             materialized_views: BTreeMap::new(),
+            #[cfg(feature = "materialized-views")]
             views_path: config.data_path.with_extension("views.json"),
+            #[cfg(feature = "query-cache")]
             query_cache: crate::query_cache::QueryCache::default(),
             role: Role::default(),
             audit_enabled: false,
@@ -371,14 +385,19 @@ impl Database {
             audit_epoch: std::time::Instant::now(),
             audit_last_nanos: 0,
             audit_path: config.data_path.with_extension("audit.jsonl"),
+            audit_chain_hash: String::new(),
             cache_path: config.data_path.with_extension("cache.json"),
             blob_pipeline: BlobPipeline::default(),
+            span_collector: None,
+            ts_aggregates: BTreeMap::new(),
             _lock: lock,
             read_only,
         };
         database.restore_registry()?;
+        #[cfg(feature = "materialized-views")]
         database.restore_views();
         database.restore_audit()?;
+        database.restore_ts_aggregates();
         // SPEC-0106: en cifrado no se precarga el pool (recuperación perezosa,
         // patrón wal-index de SQLite): solo se construye el overlay que apunta
         // al commit record de cada página. En claro se sigue aplicando el
@@ -388,8 +407,7 @@ impl Database {
         } else {
             database.replay()?
         };
-        database.last_lsn = applied;
-        database.manifest.checkpoint_lsn = applied;
+        database.adopt_recovered_lsn(applied)?;
         // SPEC-0109/0121: en modo solo lectura, sincronizar el TxnManager con
         // el ultimo commit del escritor para visibilidad MVCC correcta.
         if read_only {
@@ -546,6 +564,7 @@ impl Database {
     /// Errors:
     ///     [`RuscaError::Io`] si falla el cierre.
     pub fn close(mut self) -> Result<(), RuscaError> {
+        let _span = self.span_guard("close", &[("operation", "close")]);
         self.commit()?;
         self.file.flush()?;
         // Persiste el caché semántico (SPEC-0093) tras el cierre limpio: la
@@ -607,35 +626,6 @@ impl Database {
             self.pool.discard(page.id())?;
         }
         Ok(())
-    }
-
-    /// Reaplica los commit records del WAL sobre el `.data` (solo modo claro).
-    ///
-    /// Recovery idempotente SPEC-0004: con SPEC-0106 el modo cifrado no usa
-    /// esta ruta — su estado vive en el overlay construido por
-    /// [`Database::build_overlay`] y se materializa al leer.
-    ///
-    /// Returns:
-    ///     El LSN del último commit aplicado (`0` si el WAL no tiene commits).
-    ///
-    /// Errors:
-    ///     [`RuscaError::WalCorrupt`] si un commit record está truncado;
-    ///     [`RuscaError::Io`] si falla la escritura del archivo de datos.
-    fn replay(&mut self) -> Result<Lsn, RuscaError> {
-        let mut pages = Vec::new();
-        let mut last_applied = 0;
-        for record in ruscadb_wal::read_records(&self.wal_path)? {
-            if record.kind != RecordKind::Commit {
-                continue;
-            }
-            pages.extend(decode_commit(&record.payload)?);
-            last_applied = record.lsn;
-        }
-        for page in &pages {
-            self.file.write_page(page)?;
-        }
-        self.file.flush()?;
-        Ok(last_applied)
     }
 
     /// Construye el overlay del WAL en cifrado sin precargar el pool (SPEC-0106).
@@ -827,10 +817,6 @@ impl Database {
         self.max_memory_bytes
     }
 
-    /// Ruta del fichero WAL asociado a la base (SPEC-0062).
-    ///
-    /// Returns:
-    ///     La ruta del `.wal` derivada de la ruta de datos.
     pub(crate) fn wal_path(&self) -> &Path {
         &self.wal_path
     }

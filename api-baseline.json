@@ -1,0 +1,1941 @@
+{
+  "crate_version": "0.1.1",
+  "features": [
+    "acorn",
+    "alp",
+    "arrow-columnar",
+    "arrow-flight",
+    "async-io",
+    "backup",
+    "backup-verify",
+    "begin-concurrent",
+    "blockmax-wand",
+    "branching",
+    "columnar",
+    "compression",
+    "cost-planner",
+    "cow-btree",
+    "crdt-sync",
+    "default",
+    "fastlanes",
+    "fts-advanced",
+    "fts-proximity",
+    "fts-scoring",
+    "geo",
+    "geo-proj",
+    "gorilla-ts",
+    "heat",
+    "incremental-backup",
+    "ivf-clustering",
+    "ivf-pq",
+    "join-reorder",
+    "kms",
+    "lance-format",
+    "learned-index",
+    "learned-threshold",
+    "materialized-views",
+    "metrics",
+    "metrics-http",
+    "metrics-http-tls",
+    "mvcc-gc-real",
+    "observability",
+    "onnx",
+    "otel",
+    "otel-http",
+    "otel-real",
+    "page-checksums",
+    "persistent-hnsw",
+    "pgwire",
+    "pgwire-real",
+    "pgwire-tcp",
+    "pgwire-tls",
+    "post-quantum",
+    "prepared",
+    "prepared-real",
+    "query-cache",
+    "rabitq",
+    "rcu",
+    "reconciliation",
+    "rql-cte",
+    "rql-expr",
+    "rql-set-ops",
+    "rql-subqueries",
+    "rql-window-funcs",
+    "rtree-split",
+    "s3-backup",
+    "schema-evolution",
+    "segmented-wal",
+    "simd",
+    "spatial",
+    "sql-std",
+    "ssi",
+    "stemming",
+    "sync",
+    "time-travel",
+    "time-travel-real",
+    "ts-advanced",
+    "ts-aggregates",
+    "ts-retention",
+    "vle",
+    "zstd-compression",
+    "zstd-real"
+  ],
+  "schema_version": 1,
+  "symbols": [
+    {
+      "deprecated": false,
+      "features": [
+        "acorn"
+      ],
+      "kind": "use",
+      "path": "ruscadb::AcornSearch",
+      "signature": "pub use acorn::AcornSearch"
+    },
+    {
+      "deprecated": false,
+      "features": [
+        "alp"
+      ],
+      "kind": "use",
+      "path": "ruscadb::AlpCompressor",
+      "signature": "pub use alp_compression::AlpCompressor as AlpCompressor"
+    },
+    {
+      "deprecated": false,
+      "features": [
+        "rql-expr"
+      ],
+      "kind": "use",
+      "path": "ruscadb::ArithOp",
+      "signature": "pub use rql_expr::ArithOp"
+    },
+    {
+      "deprecated": false,
+      "features": [
+        "arrow-columnar"
+      ],
+      "kind": "use",
+      "path": "ruscadb::ArrowColumnType",
+      "signature": "pub use arrow_columnar::ArrowColumnType"
+    },
+    {
+      "deprecated": false,
+      "features": [
+        "arrow-columnar"
+      ],
+      "kind": "use",
+      "path": "ruscadb::ArrowColumnarTable",
+      "signature": "pub use arrow_columnar::ArrowColumnarTable"
+    },
+    {
+      "deprecated": false,
+      "features": [
+        "async-io"
+      ],
+      "kind": "use",
+      "path": "ruscadb::AsyncReader",
+      "signature": "pub use async_io::AsyncReader as AsyncReader"
+    },
+    {
+      "deprecated": false,
+      "features": [],
+      "kind": "use",
+      "path": "ruscadb::AuditEntry",
+      "signature": "pub use auth::AuditEntry"
+    },
+    {
+      "deprecated": false,
+      "features": [],
+      "kind": "use",
+      "path": "ruscadb::AuditVerification",
+      "signature": "pub use auth::AuditVerification"
+    },
+    {
+      "deprecated": false,
+      "features": [
+        "pgwire"
+      ],
+      "kind": "use",
+      "path": "ruscadb::BackendMessage",
+      "signature": "pub use pgwire::BackendMessage"
+    },
+    {
+      "deprecated": false,
+      "features": [
+        "backup"
+      ],
+      "kind": "use",
+      "path": "ruscadb::Backup",
+      "signature": "pub use backup::Backup as Backup"
+    },
+    {
+      "deprecated": false,
+      "features": [
+        "backup-verify"
+      ],
+      "kind": "use",
+      "path": "ruscadb::BackupVerifier",
+      "signature": "pub use backup_verify::BackupVerifier as BackupVerifier"
+    },
+    {
+      "deprecated": false,
+      "features": [
+        "prepared-real"
+      ],
+      "kind": "use",
+      "path": "ruscadb::BindError",
+      "signature": "pub use prepared_real::BindError"
+    },
+    {
+      "deprecated": false,
+      "features": [],
+      "kind": "use",
+      "path": "ruscadb::BlobHash",
+      "signature": "pub use ruscadb_multimodal::BlobHash as BlobHash"
+    },
+    {
+      "deprecated": false,
+      "features": [],
+      "kind": "use",
+      "path": "ruscadb::BlobJobResult",
+      "signature": "pub use blob_pipeline::BlobJobResult"
+    },
+    {
+      "deprecated": false,
+      "features": [
+        "blockmax-wand"
+      ],
+      "kind": "use",
+      "path": "ruscadb::BlockMaxWand",
+      "signature": "pub use blockmax_wand::BlockMaxWand"
+    },
+    {
+      "deprecated": false,
+      "features": [
+        "rql-window-funcs"
+      ],
+      "kind": "use",
+      "path": "ruscadb::Bound",
+      "signature": "pub use rql_window_funcs::Bound"
+    },
+    {
+      "deprecated": false,
+      "features": [
+        "branching"
+      ],
+      "kind": "use",
+      "path": "ruscadb::Branch",
+      "signature": "pub use branching::Branch"
+    },
+    {
+      "deprecated": false,
+      "features": [
+        "branching"
+      ],
+      "kind": "use",
+      "path": "ruscadb::BranchManager",
+      "signature": "pub use branching::BranchManager"
+    },
+    {
+      "deprecated": false,
+      "features": [
+        "ts-aggregates"
+      ],
+      "kind": "use",
+      "path": "ruscadb::Bucket",
+      "signature": "pub use ts_aggregates::Bucket"
+    },
+    {
+      "deprecated": false,
+      "features": [],
+      "kind": "use",
+      "path": "ruscadb::CURRENT_SCHEMA_VERSION",
+      "signature": "pub use ruscadb_txn::CURRENT_SCHEMA_VERSION"
+    },
+    {
+      "deprecated": false,
+      "features": [],
+      "kind": "use",
+      "path": "ruscadb::CacheMetrics",
+      "signature": "pub use cache::CacheMetrics"
+    },
+    {
+      "deprecated": false,
+      "features": [],
+      "kind": "use",
+      "path": "ruscadb::Catalog",
+      "signature": "pub use catalog::Catalog"
+    },
+    {
+      "deprecated": false,
+      "features": [],
+      "kind": "use",
+      "path": "ruscadb::CheckpointReport",
+      "signature": "pub use database::wal_checkpoint::CheckpointReport as CheckpointReport"
+    },
+    {
+      "deprecated": false,
+      "features": [
+        "rql-expr"
+      ],
+      "kind": "use",
+      "path": "ruscadb::CmpOp",
+      "signature": "pub use rql_expr::CmpOp"
+    },
+    {
+      "deprecated": false,
+      "features": [],
+      "kind": "use",
+      "path": "ruscadb::CollectedSpan",
+      "signature": "pub use otel_traces::CollectedSpan"
+    },
+    {
+      "deprecated": false,
+      "features": [
+        "alp",
+        "columnar",
+        "fastlanes"
+      ],
+      "kind": "use",
+      "path": "ruscadb::ColumnChunk",
+      "signature": "pub use columnar::ColumnChunk as ColumnChunk"
+    },
+    {
+      "deprecated": false,
+      "features": [],
+      "kind": "use",
+      "path": "ruscadb::ColumnDef",
+      "signature": "pub use catalog::ColumnDef"
+    },
+    {
+      "deprecated": false,
+      "features": [],
+      "kind": "use",
+      "path": "ruscadb::ColumnStats",
+      "signature": "pub use stats::ColumnStats"
+    },
+    {
+      "deprecated": false,
+      "features": [],
+      "kind": "use",
+      "path": "ruscadb::ColumnType",
+      "signature": "pub use catalog::ColumnType"
+    },
+    {
+      "deprecated": false,
+      "features": [
+        "columnar"
+      ],
+      "kind": "use",
+      "path": "ruscadb::ColumnValue",
+      "signature": "pub use columnar::ColumnValue"
+    },
+    {
+      "deprecated": false,
+      "features": [
+        "columnar"
+      ],
+      "kind": "use",
+      "path": "ruscadb::ColumnarTable",
+      "signature": "pub use columnar::ColumnarTable"
+    },
+    {
+      "deprecated": false,
+      "features": [
+        "compression"
+      ],
+      "kind": "use",
+      "path": "ruscadb::Compressor",
+      "signature": "pub use compression::Compressor as Compressor"
+    },
+    {
+      "deprecated": false,
+      "features": [
+        "begin-concurrent"
+      ],
+      "kind": "use",
+      "path": "ruscadb::ConcurrentTxn",
+      "signature": "pub use concurrent_txn::ConcurrentTxn"
+    },
+    {
+      "deprecated": false,
+      "features": [
+        "begin-concurrent"
+      ],
+      "kind": "use",
+      "path": "ruscadb::ConcurrentTxnManager",
+      "signature": "pub use concurrent_txn::ConcurrentTxnManager"
+    },
+    {
+      "deprecated": false,
+      "features": [
+        "ts-aggregates"
+      ],
+      "kind": "use",
+      "path": "ruscadb::ContinuousAggregate",
+      "signature": "pub use ts_aggregates::ContinuousAggregate"
+    },
+    {
+      "deprecated": false,
+      "features": [
+        "cost-planner"
+      ],
+      "kind": "use",
+      "path": "ruscadb::CostEstimator",
+      "signature": "pub use planner_cost::CostEstimator as CostEstimator"
+    },
+    {
+      "deprecated": false,
+      "features": [],
+      "kind": "use",
+      "path": "ruscadb::CostReport",
+      "signature": "pub use cache::CostReport"
+    },
+    {
+      "deprecated": false,
+      "features": [
+        "cow-btree"
+      ],
+      "kind": "use",
+      "path": "ruscadb::CowBTree",
+      "signature": "pub use cow_btree::CowBTree"
+    },
+    {
+      "deprecated": false,
+      "features": [
+        "cow-btree"
+      ],
+      "kind": "use",
+      "path": "ruscadb::CowBTreeNode",
+      "signature": "pub use cow_btree::CowBTreeNode"
+    },
+    {
+      "deprecated": false,
+      "features": [
+        "crdt-sync"
+      ],
+      "kind": "use",
+      "path": "ruscadb::CrdtSnapshot",
+      "signature": "pub use crdt_sync_real::CrdtSnapshot"
+    },
+    {
+      "deprecated": false,
+      "features": [
+        "crdt-sync"
+      ],
+      "kind": "use",
+      "path": "ruscadb::CrdtSyncReal",
+      "signature": "pub use crdt_sync_real::CrdtSyncReal"
+    },
+    {
+      "deprecated": false,
+      "features": [
+        "rql-cte"
+      ],
+      "kind": "use",
+      "path": "ruscadb::CteOutcome",
+      "signature": "pub use rql_cte::CteOutcome"
+    },
+    {
+      "deprecated": false,
+      "features": [],
+      "kind": "use",
+      "path": "ruscadb::Database",
+      "signature": "pub use database::Database"
+    },
+    {
+      "deprecated": false,
+      "features": [],
+      "kind": "use",
+      "path": "ruscadb::DatabaseBuilder",
+      "signature": "pub use builder::DatabaseBuilder as DatabaseBuilder"
+    },
+    {
+      "deprecated": false,
+      "features": [],
+      "kind": "use",
+      "path": "ruscadb::DbConfig",
+      "signature": "pub use database::DbConfig"
+    },
+    {
+      "deprecated": false,
+      "features": [],
+      "kind": "use",
+      "path": "ruscadb::DoctorReport",
+      "signature": "pub use doctor::DoctorReport as DoctorReport"
+    },
+    {
+      "deprecated": false,
+      "features": [
+        "ts-advanced"
+      ],
+      "kind": "use",
+      "path": "ruscadb::Downsampler",
+      "signature": "pub use ts_advanced::Downsampler as Downsampler"
+    },
+    {
+      "deprecated": false,
+      "features": [],
+      "kind": "use",
+      "path": "ruscadb::EDGE_META_TABLE",
+      "signature": "pub use edge_meta::EDGE_META_TABLE"
+    },
+    {
+      "deprecated": false,
+      "features": [],
+      "kind": "use",
+      "path": "ruscadb::Edge",
+      "signature": "pub use ruscadb_core::Edge"
+    },
+    {
+      "deprecated": false,
+      "features": [],
+      "kind": "use",
+      "path": "ruscadb::EdgeMeta",
+      "signature": "pub use edge_meta::EdgeMeta"
+    },
+    {
+      "deprecated": false,
+      "features": [],
+      "kind": "use",
+      "path": "ruscadb::EdgeSet",
+      "signature": "pub use ruscadb_core::EdgeSet"
+    },
+    {
+      "deprecated": false,
+      "features": [],
+      "kind": "use",
+      "path": "ruscadb::Embedding",
+      "signature": "pub use ruscadb_core::Embedding"
+    },
+    {
+      "deprecated": false,
+      "features": [],
+      "kind": "use",
+      "path": "ruscadb::EmbeddingMeta",
+      "signature": "pub use ruscadb_core::EmbeddingMeta"
+    },
+    {
+      "deprecated": false,
+      "features": [],
+      "kind": "use",
+      "path": "ruscadb::EncryptionConfig",
+      "signature": "pub use encryption::EncryptionConfig as EncryptionConfig"
+    },
+    {
+      "deprecated": false,
+      "features": [
+        "rql-expr"
+      ],
+      "kind": "use",
+      "path": "ruscadb::Expr",
+      "signature": "pub use rql_expr::Expr"
+    },
+    {
+      "deprecated": false,
+      "features": [
+        "rql-expr"
+      ],
+      "kind": "use",
+      "path": "ruscadb::ExprError",
+      "signature": "pub use rql_expr::ExprError"
+    },
+    {
+      "deprecated": false,
+      "features": [],
+      "kind": "use",
+      "path": "ruscadb::FEATURES",
+      "signature": "pub use features::FEATURES as FEATURES"
+    },
+    {
+      "deprecated": false,
+      "features": [
+        "fastlanes"
+      ],
+      "kind": "use",
+      "path": "ruscadb::FastLanes",
+      "signature": "pub use fastlanes::FastLanes as FastLanes"
+    },
+    {
+      "deprecated": false,
+      "features": [
+        "arrow-flight"
+      ],
+      "kind": "use",
+      "path": "ruscadb::FlightConfig",
+      "signature": "pub use flight::FlightConfig"
+    },
+    {
+      "deprecated": false,
+      "features": [
+        "arrow-flight"
+      ],
+      "kind": "use",
+      "path": "ruscadb::FlightServer",
+      "signature": "pub use flight::FlightServer"
+    },
+    {
+      "deprecated": false,
+      "features": [
+        "rql-window-funcs"
+      ],
+      "kind": "use",
+      "path": "ruscadb::Frame",
+      "signature": "pub use rql_window_funcs::Frame"
+    },
+    {
+      "deprecated": false,
+      "features": [
+        "pgwire"
+      ],
+      "kind": "use",
+      "path": "ruscadb::FrontendMessage",
+      "signature": "pub use pgwire::FrontendMessage"
+    },
+    {
+      "deprecated": false,
+      "features": [],
+      "kind": "use",
+      "path": "ruscadb::FsyncPolicy",
+      "signature": "pub use ruscadb_wal::FsyncPolicy as FsyncPolicy"
+    },
+    {
+      "deprecated": false,
+      "features": [
+        "fts-advanced"
+      ],
+      "kind": "use",
+      "path": "ruscadb::FuzzyMatcher",
+      "signature": "pub use fts_advanced::FuzzyMatcher"
+    },
+    {
+      "deprecated": false,
+      "features": [
+        "fts-scoring"
+      ],
+      "kind": "use",
+      "path": "ruscadb::FuzzyScorer",
+      "signature": "pub use fts_scoring::FuzzyScorer as FuzzyScorer"
+    },
+    {
+      "deprecated": false,
+      "features": [
+        "geo-proj"
+      ],
+      "kind": "use",
+      "path": "ruscadb::GeoPoint",
+      "signature": "pub use geo_proj::GeoPoint as GeoPoint"
+    },
+    {
+      "deprecated": false,
+      "features": [
+        "gorilla-ts"
+      ],
+      "kind": "use",
+      "path": "ruscadb::GorillaTs",
+      "signature": "pub use gorilla_ts::GorillaTs as GorillaTs"
+    },
+    {
+      "deprecated": false,
+      "features": [
+        "acorn"
+      ],
+      "kind": "use",
+      "path": "ruscadb::Graph",
+      "signature": "pub use acorn::Graph"
+    },
+    {
+      "deprecated": false,
+      "features": [
+        "post-quantum"
+      ],
+      "kind": "use",
+      "path": "ruscadb::HYBRID_CIPHERTEXT_BYTES",
+      "signature": "pub use post_quantum::HYBRID_CIPHERTEXT_BYTES"
+    },
+    {
+      "deprecated": false,
+      "features": [
+        "post-quantum"
+      ],
+      "kind": "use",
+      "path": "ruscadb::HYBRID_PUBLIC_KEY_BYTES",
+      "signature": "pub use post_quantum::HYBRID_PUBLIC_KEY_BYTES"
+    },
+    {
+      "deprecated": false,
+      "features": [
+        "post-quantum"
+      ],
+      "kind": "use",
+      "path": "ruscadb::HYBRID_SECRET_KEY_BYTES",
+      "signature": "pub use post_quantum::HYBRID_SECRET_KEY_BYTES"
+    },
+    {
+      "deprecated": false,
+      "features": [
+        "heat"
+      ],
+      "kind": "use",
+      "path": "ruscadb::HeatEntry",
+      "signature": "pub use heat::HeatEntry"
+    },
+    {
+      "deprecated": false,
+      "features": [
+        "heat"
+      ],
+      "kind": "use",
+      "path": "ruscadb::HeatTracker",
+      "signature": "pub use heat::HeatTracker"
+    },
+    {
+      "deprecated": false,
+      "features": [
+        "persistent-hnsw"
+      ],
+      "kind": "use",
+      "path": "ruscadb::HnswNode",
+      "signature": "pub use persistent_hnsw::HnswNode"
+    },
+    {
+      "deprecated": false,
+      "features": [],
+      "kind": "use",
+      "path": "ruscadb::HybridHit",
+      "signature": "pub use hybrid::HybridHit"
+    },
+    {
+      "deprecated": false,
+      "features": [
+        "post-quantum"
+      ],
+      "kind": "use",
+      "path": "ruscadb::HybridKem",
+      "signature": "pub use post_quantum::HybridKem"
+    },
+    {
+      "deprecated": false,
+      "features": [
+        "post-quantum"
+      ],
+      "kind": "use",
+      "path": "ruscadb::HybridKeyPair",
+      "signature": "pub use post_quantum::HybridKeyPair"
+    },
+    {
+      "deprecated": false,
+      "features": [],
+      "kind": "use",
+      "path": "ruscadb::HybridStage",
+      "signature": "pub use hybrid::HybridStage"
+    },
+    {
+      "deprecated": false,
+      "features": [],
+      "kind": "use",
+      "path": "ruscadb::HybridWeights",
+      "signature": "pub use hybrid::HybridWeights"
+    },
+    {
+      "deprecated": false,
+      "features": [
+        "incremental-backup"
+      ],
+      "kind": "use",
+      "path": "ruscadb::IncrementalBackup",
+      "signature": "pub use incremental_backup::IncrementalBackup as IncrementalBackup"
+    },
+    {
+      "deprecated": false,
+      "features": [],
+      "kind": "use",
+      "path": "ruscadb::IndexDef",
+      "signature": "pub use catalog::IndexDef"
+    },
+    {
+      "deprecated": false,
+      "features": [],
+      "kind": "use",
+      "path": "ruscadb::IngestionPolicy",
+      "signature": "pub use gates::IngestionPolicy as IngestionPolicy"
+    },
+    {
+      "deprecated": false,
+      "features": [],
+      "kind": "use",
+      "path": "ruscadb::IntegrityReport",
+      "signature": "pub use hardening::IntegrityReport"
+    },
+    {
+      "deprecated": false,
+      "features": [
+        "ssi"
+      ],
+      "kind": "use",
+      "path": "ruscadb::IsoLevel",
+      "signature": "pub use ssi::IsoLevel"
+    },
+    {
+      "deprecated": false,
+      "features": [
+        "ivf-clustering"
+      ],
+      "kind": "use",
+      "path": "ruscadb::IvfClusterer",
+      "signature": "pub use ivf_clustering::IvfClusterer as IvfClusterer"
+    },
+    {
+      "deprecated": false,
+      "features": [
+        "ivf-pq"
+      ],
+      "kind": "use",
+      "path": "ruscadb::IvfPqIndex",
+      "signature": "pub use ivf_pq::IvfPqIndex as IvfPqIndex"
+    },
+    {
+      "deprecated": false,
+      "features": [
+        "join-reorder"
+      ],
+      "kind": "use",
+      "path": "ruscadb::JoinReorderer",
+      "signature": "pub use join_reorder::JoinReorderer as JoinReorderer"
+    },
+    {
+      "deprecated": false,
+      "features": [
+        "kms"
+      ],
+      "kind": "use",
+      "path": "ruscadb::KeyProvider",
+      "signature": "pub use kms::KeyProvider"
+    },
+    {
+      "deprecated": false,
+      "features": [],
+      "kind": "use",
+      "path": "ruscadb::Keystore",
+      "signature": "pub use ruscadb_crypto::keystore::Keystore as Keystore"
+    },
+    {
+      "deprecated": false,
+      "features": [
+        "kms"
+      ],
+      "kind": "use",
+      "path": "ruscadb::KmsProvider",
+      "signature": "pub use kms::KmsProvider"
+    },
+    {
+      "deprecated": false,
+      "features": [
+        "lance-format"
+      ],
+      "kind": "use",
+      "path": "ruscadb::LanceTable",
+      "signature": "pub use lance_format::LanceTable as LanceTable"
+    },
+    {
+      "deprecated": false,
+      "features": [
+        "learned-index"
+      ],
+      "kind": "use",
+      "path": "ruscadb::LearnedIndex",
+      "signature": "pub use learned_index::LearnedIndex as LearnedIndex"
+    },
+    {
+      "deprecated": false,
+      "features": [
+        "learned-threshold"
+      ],
+      "kind": "use",
+      "path": "ruscadb::LearnedThreshold",
+      "signature": "pub use learned_threshold::LearnedThreshold as LearnedThreshold"
+    },
+    {
+      "deprecated": false,
+      "features": [
+        "s3-backup"
+      ],
+      "kind": "use",
+      "path": "ruscadb::LocalObjectStore",
+      "signature": "pub use s3_backup::LocalObjectStore"
+    },
+    {
+      "deprecated": false,
+      "features": [],
+      "kind": "use",
+      "path": "ruscadb::MAX_PAYLOAD_BYTES",
+      "signature": "pub use edge_meta::MAX_PAYLOAD_BYTES"
+    },
+    {
+      "deprecated": false,
+      "features": [
+        "post-quantum"
+      ],
+      "kind": "use",
+      "path": "ruscadb::ML_KEM_768_CIPHERTEXT_BYTES",
+      "signature": "pub use post_quantum::ML_KEM_768_CIPHERTEXT_BYTES"
+    },
+    {
+      "deprecated": false,
+      "features": [
+        "post-quantum"
+      ],
+      "kind": "use",
+      "path": "ruscadb::ML_KEM_768_PRIVATE_KEY_BYTES",
+      "signature": "pub use post_quantum::ML_KEM_768_PRIVATE_KEY_BYTES"
+    },
+    {
+      "deprecated": false,
+      "features": [
+        "post-quantum"
+      ],
+      "kind": "use",
+      "path": "ruscadb::ML_KEM_768_PUBLIC_KEY_BYTES",
+      "signature": "pub use post_quantum::ML_KEM_768_PUBLIC_KEY_BYTES"
+    },
+    {
+      "deprecated": false,
+      "features": [],
+      "kind": "use",
+      "path": "ruscadb::Manifest",
+      "signature": "pub use ruscadb_txn::Manifest"
+    },
+    {
+      "deprecated": false,
+      "features": [
+        "materialized-views"
+      ],
+      "kind": "use",
+      "path": "ruscadb::MaterializedView",
+      "signature": "pub use materialized_view::MaterializedView"
+    },
+    {
+      "deprecated": false,
+      "features": [],
+      "kind": "use",
+      "path": "ruscadb::Metric",
+      "signature": "pub use ruscadb_core::Metric"
+    },
+    {
+      "deprecated": false,
+      "features": [],
+      "kind": "use",
+      "path": "ruscadb::Metrics",
+      "signature": "pub use metrics::Metrics as Metrics"
+    },
+    {
+      "deprecated": false,
+      "features": [
+        "metrics-http"
+      ],
+      "kind": "use",
+      "path": "ruscadb::MetricsAuth",
+      "signature": "pub use observability::MetricsAuth"
+    },
+    {
+      "deprecated": false,
+      "features": [
+        "observability"
+      ],
+      "kind": "use",
+      "path": "ruscadb::MetricsRegistry",
+      "signature": "pub use observability::MetricsRegistry as MetricsRegistry"
+    },
+    {
+      "deprecated": false,
+      "features": [
+        "metrics-http"
+      ],
+      "kind": "use",
+      "path": "ruscadb::MetricsServer",
+      "signature": "pub use observability::MetricsServer"
+    },
+    {
+      "deprecated": false,
+      "features": [
+        "kms"
+      ],
+      "kind": "use",
+      "path": "ruscadb::MissingKeyProvider",
+      "signature": "pub use kms::MissingKeyProvider"
+    },
+    {
+      "deprecated": false,
+      "features": [
+        "post-quantum"
+      ],
+      "kind": "use",
+      "path": "ruscadb::MlKem",
+      "signature": "pub use post_quantum::MlKem"
+    },
+    {
+      "deprecated": false,
+      "features": [
+        "post-quantum"
+      ],
+      "kind": "use",
+      "path": "ruscadb::MlKemKeyPair",
+      "signature": "pub use post_quantum::MlKemKeyPair"
+    },
+    {
+      "deprecated": false,
+      "features": [
+        "onnx"
+      ],
+      "kind": "use",
+      "path": "ruscadb::Mlp",
+      "signature": "pub use onnx::Mlp"
+    },
+    {
+      "deprecated": false,
+      "features": [
+        "mvcc-gc-real"
+      ],
+      "kind": "use",
+      "path": "ruscadb::MvccGcReal",
+      "signature": "pub use mvcc_gc_real::MvccGcReal"
+    },
+    {
+      "deprecated": false,
+      "features": [
+        "mvcc-gc-real"
+      ],
+      "kind": "use",
+      "path": "ruscadb::MvccVersion",
+      "signature": "pub use mvcc_gc_real::Version as MvccVersion"
+    },
+    {
+      "deprecated": false,
+      "features": [
+        "s3-backup"
+      ],
+      "kind": "use",
+      "path": "ruscadb::ObjectStore",
+      "signature": "pub use s3_backup::ObjectStore"
+    },
+    {
+      "deprecated": false,
+      "features": [],
+      "kind": "use",
+      "path": "ruscadb::OhlcvAggregate",
+      "signature": "pub use ts_materialized::OhlcvAggregate"
+    },
+    {
+      "deprecated": false,
+      "features": [],
+      "kind": "use",
+      "path": "ruscadb::OhlcvBucket",
+      "signature": "pub use ts_materialized::OhlcvBucket"
+    },
+    {
+      "deprecated": false,
+      "features": [],
+      "kind": "use",
+      "path": "ruscadb::OhlcvCompactionReport",
+      "signature": "pub use ts_materialized::OhlcvCompactionReport"
+    },
+    {
+      "deprecated": false,
+      "features": [],
+      "kind": "use",
+      "path": "ruscadb::OhlcvPoint",
+      "signature": "pub use ts_materialized::OhlcvPoint"
+    },
+    {
+      "deprecated": false,
+      "features": [],
+      "kind": "use",
+      "path": "ruscadb::OhlcvRetention",
+      "signature": "pub use ts_materialized::OhlcvRetention"
+    },
+    {
+      "deprecated": false,
+      "features": [
+        "onnx"
+      ],
+      "kind": "use",
+      "path": "ruscadb::OnnxModel",
+      "signature": "pub use onnx::OnnxModel"
+    },
+    {
+      "deprecated": false,
+      "features": [
+        "otel"
+      ],
+      "kind": "use",
+      "path": "ruscadb::OtelExporter",
+      "signature": "pub use otel::OtelExporter"
+    },
+    {
+      "deprecated": false,
+      "features": [
+        "otel-real"
+      ],
+      "kind": "use",
+      "path": "ruscadb::OtelRealExporter",
+      "signature": "pub use otel_real::OtelRealExporter as OtelRealExporter"
+    },
+    {
+      "deprecated": false,
+      "features": [
+        "otel-http"
+      ],
+      "kind": "use",
+      "path": "ruscadb::OtlpHttpExporter",
+      "signature": "pub use otel_http::OtlpHttpExporter as OtlpHttpExporter"
+    },
+    {
+      "deprecated": false,
+      "features": [],
+      "kind": "use",
+      "path": "ruscadb::PAGE_SIZE",
+      "signature": "pub use ruscadb_storage::PAGE_SIZE"
+    },
+    {
+      "deprecated": false,
+      "features": [],
+      "kind": "use",
+      "path": "ruscadb::Page",
+      "signature": "pub use ruscadb_storage::Page"
+    },
+    {
+      "deprecated": false,
+      "features": [
+        "page-checksums"
+      ],
+      "kind": "use",
+      "path": "ruscadb::PageChecksum",
+      "signature": "pub use page_checksums::PageChecksum as PageChecksum"
+    },
+    {
+      "deprecated": false,
+      "features": [],
+      "kind": "use",
+      "path": "ruscadb::PageId",
+      "signature": "pub use ruscadb_storage::PageId"
+    },
+    {
+      "deprecated": false,
+      "features": [
+        "prepared-real"
+      ],
+      "kind": "use",
+      "path": "ruscadb::ParamType",
+      "signature": "pub use prepared_real::ParamType"
+    },
+    {
+      "deprecated": false,
+      "features": [
+        "prepared-real"
+      ],
+      "kind": "use",
+      "path": "ruscadb::ParamValue",
+      "signature": "pub use prepared_real::ParamValue"
+    },
+    {
+      "deprecated": false,
+      "features": [
+        "persistent-hnsw"
+      ],
+      "kind": "use",
+      "path": "ruscadb::PersistentHnsw",
+      "signature": "pub use persistent_hnsw::PersistentHnsw"
+    },
+    {
+      "deprecated": false,
+      "features": [
+        "pgwire-tcp"
+      ],
+      "kind": "use",
+      "path": "ruscadb::PgWireAuth",
+      "signature": "pub use pgwire_tcp::PgWireAuth"
+    },
+    {
+      "deprecated": false,
+      "features": [
+        "pgwire-real"
+      ],
+      "kind": "use",
+      "path": "ruscadb::PgWireRealServer",
+      "signature": "pub use pgwire::PgWireServer as PgWireRealServer"
+    },
+    {
+      "deprecated": false,
+      "features": [
+        "pgwire"
+      ],
+      "kind": "use",
+      "path": "ruscadb::PgWireServer",
+      "signature": "pub use pgwire::PgWireServer"
+    },
+    {
+      "deprecated": false,
+      "features": [
+        "pgwire-tcp"
+      ],
+      "kind": "use",
+      "path": "ruscadb::PgWireTcpServer",
+      "signature": "pub use pgwire_tcp::PgWireTcpServer"
+    },
+    {
+      "deprecated": false,
+      "features": [
+        "fts-advanced"
+      ],
+      "kind": "use",
+      "path": "ruscadb::PhraseMatcher",
+      "signature": "pub use fts_advanced::PhraseMatcher"
+    },
+    {
+      "deprecated": false,
+      "features": [],
+      "kind": "use",
+      "path": "ruscadb::PipelineStatus",
+      "signature": "pub use blob_pipeline::PipelineStatus"
+    },
+    {
+      "deprecated": false,
+      "features": [],
+      "kind": "use",
+      "path": "ruscadb::Plan",
+      "signature": "pub use executor::Plan"
+    },
+    {
+      "deprecated": false,
+      "features": [
+        "geo"
+      ],
+      "kind": "use",
+      "path": "ruscadb::Point",
+      "signature": "pub use geo::Point"
+    },
+    {
+      "deprecated": false,
+      "features": [
+        "blockmax-wand"
+      ],
+      "kind": "use",
+      "path": "ruscadb::PostingList",
+      "signature": "pub use blockmax_wand::PostingList"
+    },
+    {
+      "deprecated": false,
+      "features": [
+        "prepared-real"
+      ],
+      "kind": "use",
+      "path": "ruscadb::PrepareError",
+      "signature": "pub use prepared_real::PrepareError"
+    },
+    {
+      "deprecated": false,
+      "features": [
+        "prepared-real"
+      ],
+      "kind": "use",
+      "path": "ruscadb::PreparedHandle",
+      "signature": "pub use prepared_api::PreparedHandle as PreparedHandle"
+    },
+    {
+      "deprecated": false,
+      "features": [
+        "prepared",
+        "prepared-real"
+      ],
+      "kind": "use",
+      "path": "ruscadb::PreparedStatement",
+      "signature": "pub use prepared::PreparedStatement as PreparedStatement"
+    },
+    {
+      "deprecated": false,
+      "features": [
+        "prepared-real"
+      ],
+      "kind": "use",
+      "path": "ruscadb::PreparedStmtReal",
+      "signature": "pub use prepared_real::PreparedStmtReal"
+    },
+    {
+      "deprecated": false,
+      "features": [
+        "fts-proximity"
+      ],
+      "kind": "use",
+      "path": "ruscadb::ProximityMatcher",
+      "signature": "pub use fts_proximity::ProximityMatcher as ProximityMatcher"
+    },
+    {
+      "deprecated": false,
+      "features": [
+        "query-cache"
+      ],
+      "kind": "use",
+      "path": "ruscadb::QueryCache",
+      "signature": "pub use query_cache::QueryCache as QueryCache"
+    },
+    {
+      "deprecated": false,
+      "features": [
+        "spatial"
+      ],
+      "kind": "use",
+      "path": "ruscadb::RTree",
+      "signature": "pub use geo::RTree as RTree"
+    },
+    {
+      "deprecated": false,
+      "features": [
+        "rtree-split"
+      ],
+      "kind": "use",
+      "path": "ruscadb::RTreeSplit",
+      "signature": "pub use rtree_split::RTreeSplit as RTreeSplit"
+    },
+    {
+      "deprecated": false,
+      "features": [],
+      "kind": "const",
+      "path": "ruscadb::RUSCADB_VERSION",
+      "signature": "pub const RUSCADB_VERSION: &str = env!(\"CARGO_PKG_VERSION\");"
+    },
+    {
+      "deprecated": false,
+      "features": [
+        "rabitq"
+      ],
+      "kind": "use",
+      "path": "ruscadb::RabitqQuantizer",
+      "signature": "pub use rabitq::RabitqQuantizer as RabitqQuantizer"
+    },
+    {
+      "deprecated": false,
+      "features": [
+        "rcu"
+      ],
+      "kind": "use",
+      "path": "ruscadb::RcuCell",
+      "signature": "pub use rcu::RcuCell"
+    },
+    {
+      "deprecated": false,
+      "features": [
+        "rcu"
+      ],
+      "kind": "use",
+      "path": "ruscadb::RcuDomain",
+      "signature": "pub use rcu::RcuDomain"
+    },
+    {
+      "deprecated": false,
+      "features": [
+        "rcu"
+      ],
+      "kind": "use",
+      "path": "ruscadb::RcuGuard",
+      "signature": "pub use rcu::RcuGuard"
+    },
+    {
+      "deprecated": false,
+      "features": [
+        "reconciliation"
+      ],
+      "kind": "use",
+      "path": "ruscadb::ReconcilableEntry",
+      "signature": "pub use reconciliation::ReconcilableEntry"
+    },
+    {
+      "deprecated": false,
+      "features": [
+        "reconciliation"
+      ],
+      "kind": "use",
+      "path": "ruscadb::ReconciliationJob",
+      "signature": "pub use reconciliation::ReconciliationJob"
+    },
+    {
+      "deprecated": false,
+      "features": [
+        "reconciliation"
+      ],
+      "kind": "use",
+      "path": "ruscadb::ReconciliationPolicy",
+      "signature": "pub use reconciliation::ReconciliationPolicy"
+    },
+    {
+      "deprecated": false,
+      "features": [
+        "reconciliation"
+      ],
+      "kind": "use",
+      "path": "ruscadb::ReconciliationReport",
+      "signature": "pub use reconciliation::ReconciliationReport"
+    },
+    {
+      "deprecated": false,
+      "features": [],
+      "kind": "use",
+      "path": "ruscadb::Record",
+      "signature": "pub use ruscadb_core::Record"
+    },
+    {
+      "deprecated": false,
+      "features": [],
+      "kind": "use",
+      "path": "ruscadb::RecordId",
+      "signature": "pub use ruscadb_core::RecordId"
+    },
+    {
+      "deprecated": false,
+      "features": [],
+      "kind": "use",
+      "path": "ruscadb::RecordMeta",
+      "signature": "pub use ruscadb_core::RecordMeta"
+    },
+    {
+      "deprecated": false,
+      "features": [
+        "geo"
+      ],
+      "kind": "use",
+      "path": "ruscadb::Rect",
+      "signature": "pub use geo::Rect"
+    },
+    {
+      "deprecated": false,
+      "features": [
+        "materialized-views"
+      ],
+      "kind": "use",
+      "path": "ruscadb::RefreshDelta",
+      "signature": "pub use materialized_view::RefreshDelta"
+    },
+    {
+      "deprecated": false,
+      "features": [],
+      "kind": "use",
+      "path": "ruscadb::ResultCursor",
+      "signature": "pub use cursor::ResultCursor as ResultCursor"
+    },
+    {
+      "deprecated": false,
+      "features": [
+        "ts-retention"
+      ],
+      "kind": "use",
+      "path": "ruscadb::RetentionPolicy",
+      "signature": "pub use ts_retention::RetentionPolicy"
+    },
+    {
+      "deprecated": false,
+      "features": [],
+      "kind": "use",
+      "path": "ruscadb::Role",
+      "signature": "pub use auth::Role"
+    },
+    {
+      "deprecated": false,
+      "features": [],
+      "kind": "use",
+      "path": "ruscadb::Row",
+      "signature": "pub use executor::Row"
+    },
+    {
+      "deprecated": false,
+      "features": [
+        "rql-cte"
+      ],
+      "kind": "use",
+      "path": "ruscadb::RqlCte",
+      "signature": "pub use rql_cte::RqlCte"
+    },
+    {
+      "deprecated": false,
+      "features": [
+        "rql-expr"
+      ],
+      "kind": "use",
+      "path": "ruscadb::RqlExprEngine",
+      "signature": "pub use rql_expr::RqlExprEngine"
+    },
+    {
+      "deprecated": false,
+      "features": [
+        "rql-set-ops"
+      ],
+      "kind": "use",
+      "path": "ruscadb::RqlSetOps",
+      "signature": "pub use rql_set_ops::RqlSetOps as RqlSetOps"
+    },
+    {
+      "deprecated": false,
+      "features": [
+        "rql-subqueries"
+      ],
+      "kind": "use",
+      "path": "ruscadb::RqlSubquery",
+      "signature": "pub use rql_subqueries::RqlSubquery"
+    },
+    {
+      "deprecated": false,
+      "features": [
+        "rql-window-funcs"
+      ],
+      "kind": "use",
+      "path": "ruscadb::RqlWindowFuncs",
+      "signature": "pub use rql_window_funcs::RqlWindowFuncs"
+    },
+    {
+      "deprecated": false,
+      "features": [],
+      "kind": "use",
+      "path": "ruscadb::RuscaError",
+      "signature": "pub use ruscadb_core::RuscaError"
+    },
+    {
+      "deprecated": false,
+      "features": [
+        "s3-backup"
+      ],
+      "kind": "use",
+      "path": "ruscadb::S3Backup",
+      "signature": "pub use s3_backup::S3Backup"
+    },
+    {
+      "deprecated": false,
+      "features": [
+        "post-quantum"
+      ],
+      "kind": "use",
+      "path": "ruscadb::SHARED_SECRET_BYTES",
+      "signature": "pub use post_quantum::SHARED_SECRET_BYTES"
+    },
+    {
+      "deprecated": false,
+      "features": [],
+      "kind": "use",
+      "path": "ruscadb::ScalarMap",
+      "signature": "pub use ruscadb_core::ScalarMap"
+    },
+    {
+      "deprecated": false,
+      "features": [],
+      "kind": "use",
+      "path": "ruscadb::ScalarValue",
+      "signature": "pub use ruscadb_core::ScalarValue"
+    },
+    {
+      "deprecated": false,
+      "features": [
+        "schema-evolution"
+      ],
+      "kind": "use",
+      "path": "ruscadb::SchemaEvolution",
+      "signature": "pub use schema_evolution::SchemaEvolution as SchemaEvolution"
+    },
+    {
+      "deprecated": false,
+      "features": [
+        "segmented-wal"
+      ],
+      "kind": "use",
+      "path": "ruscadb::SegmentedWal",
+      "signature": "pub use segmented_wal::SegmentedWal"
+    },
+    {
+      "deprecated": false,
+      "features": [],
+      "kind": "use",
+      "path": "ruscadb::ShadowDivergence",
+      "signature": "pub use hardening::ShadowDivergence"
+    },
+    {
+      "deprecated": false,
+      "features": [],
+      "kind": "use",
+      "path": "ruscadb::ShadowReport",
+      "signature": "pub use hardening::ShadowReport"
+    },
+    {
+      "deprecated": false,
+      "features": [
+        "simd"
+      ],
+      "kind": "use",
+      "path": "ruscadb::SimdOps",
+      "signature": "pub use simd::SimdOps as SimdOps"
+    },
+    {
+      "deprecated": false,
+      "features": [],
+      "kind": "use",
+      "path": "ruscadb::SloGate",
+      "signature": "pub use otel_traces::SloGate"
+    },
+    {
+      "deprecated": false,
+      "features": [],
+      "kind": "use",
+      "path": "ruscadb::SloVerdict",
+      "signature": "pub use otel_traces::SloVerdict"
+    },
+    {
+      "deprecated": false,
+      "features": [],
+      "kind": "use",
+      "path": "ruscadb::Snapshot",
+      "signature": "pub use ruscadb_txn::Snapshot"
+    },
+    {
+      "deprecated": false,
+      "features": [
+        "stemming"
+      ],
+      "kind": "use",
+      "path": "ruscadb::SnowballStemmer",
+      "signature": "pub use stemming::SnowballStemmer as SnowballStemmer"
+    },
+    {
+      "deprecated": false,
+      "features": [
+        "otel"
+      ],
+      "kind": "use",
+      "path": "ruscadb::Span",
+      "signature": "pub use otel::Span"
+    },
+    {
+      "deprecated": false,
+      "features": [],
+      "kind": "use",
+      "path": "ruscadb::SpanCollector",
+      "signature": "pub use otel_traces::SpanCollector"
+    },
+    {
+      "deprecated": false,
+      "features": [],
+      "kind": "use",
+      "path": "ruscadb::SpanGuard",
+      "signature": "pub use otel_traces::SpanGuard"
+    },
+    {
+      "deprecated": false,
+      "features": [],
+      "kind": "use",
+      "path": "ruscadb::SpanHandle",
+      "signature": "pub use otel_traces::SpanHandle"
+    },
+    {
+      "deprecated": false,
+      "features": [
+        "ssi"
+      ],
+      "kind": "use",
+      "path": "ruscadb::SsiTracker",
+      "signature": "pub use ssi::SsiTracker"
+    },
+    {
+      "deprecated": false,
+      "features": [
+        "fts-advanced"
+      ],
+      "kind": "use",
+      "path": "ruscadb::Stemmer",
+      "signature": "pub use fts_advanced::Stemmer"
+    },
+    {
+      "deprecated": false,
+      "features": [
+        "rql-subqueries"
+      ],
+      "kind": "use",
+      "path": "ruscadb::SubqueryError",
+      "signature": "pub use rql_subqueries::SubqueryError"
+    },
+    {
+      "deprecated": false,
+      "features": [
+        "rql-subqueries"
+      ],
+      "kind": "use",
+      "path": "ruscadb::SubqueryKind",
+      "signature": "pub use rql_subqueries::SubqueryKind"
+    },
+    {
+      "deprecated": false,
+      "features": [],
+      "kind": "use",
+      "path": "ruscadb::SyncDelta",
+      "signature": "pub use store_sync::SyncDelta"
+    },
+    {
+      "deprecated": false,
+      "features": [],
+      "kind": "use",
+      "path": "ruscadb::SyncEntry",
+      "signature": "pub use store_sync::SyncEntry"
+    },
+    {
+      "deprecated": false,
+      "features": [
+        "sync"
+      ],
+      "kind": "use",
+      "path": "ruscadb::SyncProtocol",
+      "signature": "pub use sync::SyncProtocol as SyncProtocol"
+    },
+    {
+      "deprecated": false,
+      "features": [],
+      "kind": "use",
+      "path": "ruscadb::SyncReport",
+      "signature": "pub use store_sync::SyncReport"
+    },
+    {
+      "deprecated": false,
+      "features": [],
+      "kind": "use",
+      "path": "ruscadb::SyncVersion",
+      "signature": "pub use store_sync::SyncVersion"
+    },
+    {
+      "deprecated": false,
+      "features": [],
+      "kind": "use",
+      "path": "ruscadb::TableDef",
+      "signature": "pub use catalog::TableDef"
+    },
+    {
+      "deprecated": false,
+      "features": [],
+      "kind": "use",
+      "path": "ruscadb::TableStats",
+      "signature": "pub use stats::TableStats"
+    },
+    {
+      "deprecated": false,
+      "features": [
+        "heat"
+      ],
+      "kind": "use",
+      "path": "ruscadb::Tier",
+      "signature": "pub use heat::Tier"
+    },
+    {
+      "deprecated": false,
+      "features": [
+        "time-travel"
+      ],
+      "kind": "use",
+      "path": "ruscadb::TimeTravel",
+      "signature": "pub use time_travel::TimeTravel as TimeTravel"
+    },
+    {
+      "deprecated": false,
+      "features": [
+        "time-travel-real"
+      ],
+      "kind": "use",
+      "path": "ruscadb::TimeTravelReal",
+      "signature": "pub use time_travel_real::TimeTravelReal as TimeTravelReal"
+    },
+    {
+      "deprecated": false,
+      "features": [
+        "metrics-http-tls"
+      ],
+      "kind": "use",
+      "path": "ruscadb::TlsConfig",
+      "signature": "pub use observability::TlsConfig as TlsConfig"
+    },
+    {
+      "deprecated": false,
+      "features": [
+        "ts-retention"
+      ],
+      "kind": "use",
+      "path": "ruscadb::TsPoint",
+      "signature": "pub use ts_retention::TsPoint"
+    },
+    {
+      "deprecated": false,
+      "features": [],
+      "kind": "use",
+      "path": "ruscadb::TsRow",
+      "signature": "pub use ts_api::TsRow as TsRow"
+    },
+    {
+      "deprecated": false,
+      "features": [],
+      "kind": "use",
+      "path": "ruscadb::TxId",
+      "signature": "pub use ruscadb_txn::TxId"
+    },
+    {
+      "deprecated": false,
+      "features": [
+        "rql-expr"
+      ],
+      "kind": "use",
+      "path": "ruscadb::Value",
+      "signature": "pub use rql_expr::Value"
+    },
+    {
+      "deprecated": false,
+      "features": [],
+      "kind": "use",
+      "path": "ruscadb::Version",
+      "signature": "pub use ruscadb_txn::Version"
+    },
+    {
+      "deprecated": false,
+      "features": [
+        "vle"
+      ],
+      "kind": "use",
+      "path": "ruscadb::VleDatabase",
+      "signature": "pub use vle::VleDatabase"
+    },
+    {
+      "deprecated": false,
+      "features": [
+        "vle"
+      ],
+      "kind": "use",
+      "path": "ruscadb::VleRecord",
+      "signature": "pub use vle::VleRecord"
+    },
+    {
+      "deprecated": false,
+      "features": [
+        "segmented-wal"
+      ],
+      "kind": "use",
+      "path": "ruscadb::WalRecord",
+      "signature": "pub use segmented_wal::WalRecord"
+    },
+    {
+      "deprecated": false,
+      "features": [
+        "sql-std"
+      ],
+      "kind": "use",
+      "path": "ruscadb::WindowFunc",
+      "signature": "pub use sql_std::WindowFunc as WindowFunc"
+    },
+    {
+      "deprecated": false,
+      "features": [
+        "zstd-compression"
+      ],
+      "kind": "use",
+      "path": "ruscadb::ZstdCompressor",
+      "signature": "pub use compression::ZstdCompressor as ZstdCompressor"
+    },
+    {
+      "deprecated": false,
+      "features": [
+        "zstd-real"
+      ],
+      "kind": "use",
+      "path": "ruscadb::ZstdReal",
+      "signature": "pub use zstd_real::ZstdReal as ZstdReal"
+    },
+    {
+      "deprecated": false,
+      "features": [],
+      "kind": "use",
+      "path": "ruscadb::canonical_number",
+      "signature": "pub use conformance::canonical_number"
+    },
+    {
+      "deprecated": false,
+      "features": [],
+      "kind": "use",
+      "path": "ruscadb::canonical_rows",
+      "signature": "pub use conformance::canonical_rows"
+    },
+    {
+      "deprecated": false,
+      "features": [],
+      "kind": "use",
+      "path": "ruscadb::compare",
+      "signature": "pub use conformance::compare"
+    },
+    {
+      "deprecated": false,
+      "features": [],
+      "kind": "mod",
+      "path": "ruscadb::contract",
+      "signature": "pub mod contract;"
+    },
+    {
+      "deprecated": false,
+      "features": [],
+      "kind": "mod",
+      "path": "ruscadb::features",
+      "signature": "pub mod features;"
+    },
+    {
+      "deprecated": false,
+      "features": [
+        "geo"
+      ],
+      "kind": "use",
+      "path": "ruscadb::geohash_decode",
+      "signature": "pub use geo::geohash_decode"
+    },
+    {
+      "deprecated": false,
+      "features": [
+        "geo"
+      ],
+      "kind": "use",
+      "path": "ruscadb::geohash_encode",
+      "signature": "pub use geo::geohash_encode"
+    },
+    {
+      "deprecated": false,
+      "features": [
+        "geo"
+      ],
+      "kind": "use",
+      "path": "ruscadb::hilbert_index",
+      "signature": "pub use geo::hilbert_index"
+    },
+    {
+      "deprecated": false,
+      "features": [],
+      "kind": "use",
+      "path": "ruscadb::new_span_handle",
+      "signature": "pub use otel_traces::new_span_handle"
+    },
+    {
+      "deprecated": false,
+      "features": [
+        "arrow-flight"
+      ],
+      "kind": "use",
+      "path": "ruscadb::rows_to_batch",
+      "signature": "pub use flight::rows_to_batch"
+    },
+    {
+      "deprecated": false,
+      "features": [],
+      "kind": "use",
+      "path": "ruscadb::scalar_json",
+      "signature": "pub use conformance::scalar_json"
+    },
+    {
+      "deprecated": false,
+      "features": [],
+      "kind": "use",
+      "path": "ruscadb::verify_audit_chain",
+      "signature": "pub use auth::verify_audit_chain"
+    }
+  ]
+}

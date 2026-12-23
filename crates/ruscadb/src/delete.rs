@@ -53,6 +53,7 @@ impl Database {
     ///     [`RuscaError::Io`] si falla la escritura o la confirmación.
     pub fn delete(&mut self, table: &str, id: &RecordId) -> Result<bool, RuscaError> {
         self.ensure_writable("delete")?;
+        let _span = self.span_guard("delete", &[("operation", "delete"), ("table", table)]);
         // RBAC (SPEC-0070): borrar exige rol Write o superior.
         self.require_write("delete")?;
         self.mark_mutated();

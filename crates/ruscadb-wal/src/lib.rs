@@ -51,6 +51,9 @@ use std::time::{Duration, Instant};
 
 use ruscadb_core::RuscaError;
 
+mod compact;
+pub use compact::{recover, recover_with_key};
+
 /// Número de secuencia del log (monótono creciente).
 pub type Lsn = u64;
 
@@ -231,18 +234,13 @@ impl Drop for GroupCommit {
     }
 }
 
-/// Mecanismo de fsync activo: en línea (`Full`) o writer thread (`Normal`).
+/// Mecanismo de fsync: inline (`Full`) o group commit (`Normal`).
 enum Fsync {
-    /// Handle dedicado para el fsync síncrono por commit (`Full`).
-    Inline(File),
-    /// Coordinator del writer thread (`Normal`).
+    Inline,
     Group(GroupCommit),
 }
 
 /// Escritor serializado del log: archivo y siguiente LSN.
-///
-/// El `Mutex` permite `append(&self)` (uso concurrente) y garantiza que los
-/// frames se escriban íntegros y en orden, sin entrelazar bytes entre hilos.
 struct Appender {
     /// Archivo del WAL (escrituras de `append`).
     file: File,
@@ -319,8 +317,9 @@ fn open_impl(
     file.seek(SeekFrom::End(0))?;
     let sync_count = Arc::new(AtomicU64::new(0));
     let fsync = match policy {
-        // `Full`: handle dedicado (mismo objeto de archivo) para el fsync.
-        FsyncPolicy::Full => Fsync::Inline(file.try_clone()?),
+        // `Full`: fsync sobre el handle del appender (sin `try_clone`, que WASI
+        // no soporta); el mutex serializa append y sync.
+        FsyncPolicy::Full => Fsync::Inline,
         // `Normal`: el writer thread fsync-ea sobre su propio handle.
         FsyncPolicy::Normal => Fsync::Group(spawn_group_commit(
             file.try_clone()?,
@@ -596,8 +595,12 @@ impl Wal {
     ///     [`RuscaError::Io`] si falla el `fsync` (o el writer thread no está).
     pub fn sync(&self) -> Result<(), RuscaError> {
         match &self.fsync {
-            Fsync::Inline(file) => {
-                file.sync_data()?;
+            Fsync::Inline => {
+                let appender = self
+                    .appender
+                    .lock()
+                    .map_err(|_| RuscaError::InvalidConfig("WAL lock envenenado".to_string()))?;
+                appender.file.sync_data()?;
                 self.sync_count.fetch_add(1, Ordering::SeqCst);
                 Ok(())
             }
@@ -848,39 +851,6 @@ fn is_complete_invalid_frame(bytes: &[u8], offset: usize) -> bool {
     }
     let frame_end = offset + LEN_SIZE + len + CRC_SIZE;
     frame_end <= bytes.len()
-}
-/// Recupera el WAL truncando la cola rasgada.
-///
-/// Args:
-///     path: Ruta del archivo de log.
-///
-/// Returns:
-///     El resultado de la recuperación, con la cola inválida descartada.
-pub fn recover(path: impl AsRef<Path>) -> Result<RecoveryOutcome, RuscaError> {
-    recover_with_key(path, None)
-}
-
-/// Recupera el WAL truncando la cola rasgada y descifrando con `key` (SPEC-0013).
-///
-/// Args:
-///     path: Ruta del archivo de log.
-///     key: Clave AEAD (`None` = modo claro).
-///
-/// Returns:
-///     El resultado de la recuperación, con la cola inválida descartada.
-///
-/// Raises:
-///     [`RuscaError::WalCorrupt`] ante payload versionado sin clave o AEAD
-///     inválido (sin truncar: se preserva la evidencia).
-pub fn recover_with_key(
-    path: impl AsRef<Path>,
-    key: Option<&[u8; 32]>,
-) -> Result<RecoveryOutcome, RuscaError> {
-    let mut file = OpenOptions::new()
-        .read(true)
-        .write(true)
-        .open(path.as_ref())?;
-    scan_and_truncate_with_key(&mut file, key)
 }
 
 /// Escanea los bytes del WAL, descifra cada payload y devuelve los registros

@@ -18,6 +18,7 @@ use ruscadb_storage::PageId;
 use crate::catalog::{Catalog, TableDef};
 use crate::database::Database;
 use crate::heap::heap_scan;
+#[cfg(feature = "page-checksums")]
 use crate::page_checksums::PageChecksum;
 
 /// Reporte de integridad de una base abierta (SPEC-0062).
@@ -109,6 +110,7 @@ impl Database {
     /// Errors:
     ///     [`RuscaError`] si el catalogo o alguna pagina no se pueden leer.
     pub fn page_fingerprint(&mut self) -> Result<(usize, u32), RuscaError> {
+        #[cfg(feature = "page-checksums")]
         let checksum = PageChecksum::new();
         let tables = load_tables(self)?;
         let mut crc = 0u32;
@@ -116,7 +118,16 @@ impl Database {
         for table in &tables {
             for &raw in &table.pages {
                 let page = self.read_page(PageId(raw))?;
-                crc = checksum.update(crc, page.data());
+                // Mismo CRC-32C (Castagnoli) con o sin `page-checksums`: la
+                // tabla pura del feature y `crc32c` coinciden bit a bit.
+                #[cfg(feature = "page-checksums")]
+                {
+                    crc = checksum.update(crc, page.data());
+                }
+                #[cfg(not(feature = "page-checksums"))]
+                {
+                    crc = crc32c::crc32c_append(crc, page.data());
+                }
                 pages += 1;
             }
         }

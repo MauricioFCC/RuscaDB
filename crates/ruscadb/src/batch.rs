@@ -51,6 +51,7 @@ impl Database {
         records: impl IntoIterator<Item = Record>,
     ) -> Result<Vec<RecordId>, RuscaError> {
         // RBAC (SPEC-0070): el camino del INSERT SQL también exige Write.
+        let _span = self.span_guard("insert", &[("operation", "insert_many"), ("table", table)]);
         self.require_write("insert")?;
         self.mark_mutated();
         let mut catalog = Catalog::load(self)?;

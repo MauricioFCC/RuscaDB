@@ -31,6 +31,11 @@ cargo test --workspace --all-features --locked
 cargo xtask check-architecture   # hexagonal: 0 ciclos, 0 aristas prohibidas
 cargo xtask check-size      # ratchet de tamaño por fichero (solo baja)
 cargo xtask check-unsafe    # política de unsafe y presupuestos
+cargo xtask check-complexity # ratchet de complejidad por función (stdlib)
+cargo xtask check-hygiene   # unwrap/expect/panic/todo/dbg fuera de cfg(test)
+cargo xtask check-duplication # ratchet de bloques duplicados (ventana 12)
+cargo xtask check-features  # FEATURES ↔ [features] de ruscadb
+cargo xtask api-manifest --check api-baseline.json  # API pública vs baseline
 
 # 4) Trazabilidad SDD (spec -> test)
 cargo xtask check-specs   # frontmatter, ids unicos, status/maturity
@@ -51,9 +56,8 @@ cargo audit               # RustSec advisories
 de SPEC-0060, OFF por defecto, ADR-013): CI la compila una vez y la amortiza
 con rust-cache; el árbol normal no la incluye (AC-0060-03).
 
-Estado de referencia (actualizado 2026-10-30): **175 specs (174 implementadas
-+ 1 propuesta), 568 AC trazados** (`cargo xtask trace`), **~1087 tests**
-declarados en el workspace (`cargo test --workspace --all-features`).
+Estado de referencia (actualizado 2026-12-23): **260 specs (259 implementadas + 1 propuesta), 883 AC trazados** (`cargo xtask trace`), **suite completa**
+ejecutada en CI (`cargo test --workspace --all-features`).
 Madurez por spec: `docs/specs-index.md` y `docs/RuscaDB-gap-register.md`.
 
 Atajo opcional (mismos comandos, vía pre-commit):
@@ -62,6 +66,15 @@ Atajo opcional (mismos comandos, vía pre-commit):
 pre-commit install
 pre-commit run --all-files   # gitleaks + cargo fmt + cargo clippy
 ```
+
+### Orientacion para agentes: `cargo xtask how`
+
+`cargo xtask how [crate]` imprime el mapa de arquitectura generado desde
+`architecture.toml` (crates y aristas declaradas), `specs/*.md`
+(`boundaries.crates`), `size-baseline.txt` y `unsafe-allowlist.toml`. Por crate:
+resumen, dependencias, consumidores, specs, "donde vive" y gotchas. Es de solo
+lectura y **no es un gate**; sirve para orientarse antes de tocar codigo
+(SPEC-0227). Una crate no declarada devuelve codigo de salida 2.
 
 **Fitness functions** relevantes (roadmap §4.7): FF-01/FF-02 (grafo hexagonal),
 FF-04 (`unsafe`), FF-08 (mutation score), FF-10 (dependencias), FF-11 (specs).
@@ -490,19 +503,35 @@ el parseo de T1/T2/T3.
 
 ---
 
-## Última verificación de cierre (2026-11-30)
+## Última verificación de referencia (actualizada 2026-12-10)
 
 ```text
-cargo test --workspace --all-features -j 4   229 suites, 1311 tests, 0 fallos
+cargo test --workspace --all-features -j 2   241 suites, 1358 tests, 0 fallos, 1 ignorado
 cargo clippy --workspace --all-targets --all-features -- -D warnings   OK
 cargo fmt --all -- --check                    OK
 cargo xtask audit                             0 ACs sin test, 0 todo!/unimplemented!
-cargo xtask check-specs                       208 specs (208 impl, 0 accepted, 0 proposed)
-cargo xtask trace                             707 AC
+cargo xtask check-specs                       258 specs (258 impl, 0 proposed, 0 accepted)
+cargo xtask trace                             878 AC
+cargo test -p ruscadb --test cursor           3/3 AC-0217 verdes
+cargo test -p ruscadb-vector                  20/20 (4 AC-0216 verdes)
+cargo test -p ruscadb-wasm --features engine   4/4 AC-0215 verdes
+cargo test -p ruscadb --test join_spill        4/4 AC-0218 verdes
+cargo test -p ruscadb --test flight --features arrow-flight  4/4 AC-0219 verdes
+cargo test -p ruscadb --test adapters --features pgwire-tcp,otel-http,kms  5/5 AC-0220 verdes
+cargo test -p ruscadb-crypto --test pqc_audit  3/3 AC-0221 verdes
+cargo test -p ruscadb --test cursor_phase2  3/3 AC-0222 verdes
+cargo test -p ruscadb --test join_spill_outer  3/3 AC-0223 verdes
+cargo test -p ruscadb --test adapters --features pgwire-tcp,pgwire-tls  2/2 AC-0224 verdes
+cargo test -p ruscadb --test cast_concat  3/3 AC-0225 verdes
+cargo test -p ruscadb --test stream_order  3/3 AC-0226 verdes
+cargo check -p ruscadb-wasm --target wasm32-wasip1 --features engine   OK
+node --no-warnings scripts/wasi_smoke.mjs ...  WASI_PREPARED_ROWS=1
+cd bindings/browser && npm test              BROWSER_SHIM_PREPARED_ROWS=1 + IDB reload
+browser integrado (demo servida)             SELECT preparado row_count=1 y persiste tras reload
 cargo xtask contract                          OK
 cargo xtask check-architecture / check-unsafe OK
 python scripts/check_ci_config.py             OK (incluye conformance ubuntu+windows)
-python scripts/check_docs.py                  OK (gate limpio, enlaces v?lidos)
+python scripts/check_docs.py                  OK (52 ficheros, 76 enlaces)
 python scripts/check_release_assets.py --dry-run     OK (8 targets/assets)
 python scripts/check_release_checklist.py --dry-run  OK (checklist completa)
 Release v0.1.0                              18 assets, checksums 0 bad, SBOM 213, smoke 0.1.0
@@ -514,3 +543,147 @@ cargo xtask mutation-score (parcial)          85,71 % (objetivo nightly >= 85 %)
 Suite completa ejecutada en Windows/MSVC con `-j 2`; los tests de crash/VM
 (`crash_tests`) quedaron verdes. El gate de mutación completo sigue siendo
 responsabilidad del nightly (`mutation-score`).
+
+Los conteos de specs/ACs y de `check_docs` son de la re-ejecución del
+2026-12-15; la suite completa (241/1358) es el último run completo local. En
+esta máquina (16 GB) el run completo de `--all-features` no es reproducible:
+límite y evidencia en `docs/research/frontier-2026-12-09-poteto-methods.md`.
+CI ejecuta la suite completa en cada push.
+
+## Cierre SPEC-0261 — matriz de features y fallbacks (2026-12-23)
+
+Verificación ejecutada en el worktree `feat/heavy-gaps` (Windows/MSVC):
+
+```text
+cargo fmt --all -- --check                            OK
+cargo check -p ruscadb --no-default-features          OK (0 warnings)
+cargo check -p ruscadb --no-default-features --features <f>
+                                                      77/77 OK (0 warnings)
+cargo check -p ruscadb --all-features --all-targets   OK
+cargo clippy -p ruscadb --all-targets -- -D warnings  OK
+cargo clippy -p ruscadb --no-default-features --lib   OK
+cargo clippy -p ruscadb --all-features --all-targets  OK
+cargo clippy --workspace --all-targets --all-features -- -D warnings  OK
+cargo test -p ruscadb --lib                           379 passed, 0 failed
+cargo test -p ruscadb --test feature_matrix           3/3 AC-0261 (default)
+cargo test -p ruscadb --test feature_matrix --no-default-features  3/3 AC-0261
+cargo test -p ruscadb --test spec_0187_operability    4/4 AC-0187 (default)
+cargo test -p ruscadb --test spec_0187_operability --no-default-features  3/3
+cargo test -p ruscadb --test adapters --features pgwire-tcp,otel-http,kms  6/6
+cargo test -p ruscadb --test ts_facade                6/6
+cargo test -p ruscadb --test materialized_views       4/4
+cargo test -p ruscadb --test query_cache_db           2/2
+cargo test -p ruscadb --test operational_hardening    5/5
+cargo test -p ruscadb --test vector_knn_modes         5/5
+cargo test -p ruscadb --test prepared                 1/1
+cargo test -p ruscadb --test otel_real                4/4
+cargo test -p ruscadb --test spatial                  2/2
+cargo xtask check-specs                              256 specs (256 implemented, 256 real)
+cargo xtask trace                                    870 AC trazados
+cargo xtask contract                                 OK
+cargo xtask audit                                    0 ACs sin test, 0 todo!/unimplemented!
+cargo xtask check-changelog                          OK
+cargo xtask check-architecture                       25 crates, 0 ciclos, 0 aristas prohibidas
+cargo xtask check-size                               21 ficheros dentro de presupuesto
+cargo xtask check-unsafe                             0 usos sobre presupuesto
+python scripts/check_docs.py                         54 ficheros, 76 enlaces, 0 incidencias
+python scripts/check_ci_config.py                    OK
+```
+
+No se re-ejecutó `cargo test --workspace --all-features` completo en este
+cierre (el clippy workspace con `--all-features` sí quedó verde y la lib de
+`ruscadb` + tests de integración afectados pasaron); la suite completa sigue
+en CI. Detalle de la decisión en
+`docs/research/frontier-2026-12-23-feature-matrix-fallbacks.md` y
+`docs/adr/ADR-0261-feature-matrix-fallbacks.md`.
+
+## Cierre SPEC-0262 — xtask guardián: complejidad, higiene y features (2026-12-23)
+
+Verificación ejecutada en el worktree `feat/heavy-gaps` (Windows/MSVC):
+
+```text
+cargo fmt --all -- --check                            OK
+cargo clippy --workspace --all-targets --all-features -- -D warnings  OK
+cargo check -p ruscadb --no-default-features          OK
+cargo test -p xtask                                  64 unit + 36 integration, 0 fallos
+cargo test -p ruscadb-ffi                            1 passed, 0 failed
+cargo xtask check-complexity                         157 funciones sobre umbral en presupuesto
+cargo xtask check-hygiene                            0 marcadores en 222 ficheros de produccion
+cargo xtask check-features                           77 features; FEATURES/default/implicaciones OK
+cargo xtask check-size                               21 ficheros dentro de presupuesto
+cargo xtask check-architecture                       25 crates, 0 ciclos, 0 aristas prohibidas
+cargo xtask check-unsafe                             0 usos sobre presupuesto
+cargo xtask check-specs                              257 specs (257 implemented, 257 real)
+cargo xtask trace                                    875 AC trazados
+cargo xtask contract                                 OK
+cargo xtask audit                                    0 ACs sin test, 0 todo!/unimplemented!
+cargo xtask check-changelog                          OK
+python scripts/check_docs.py                         55 ficheros, 76 enlaces, 0 incidencias
+python scripts/check_ci_config.py                    OK
+python scripts/check_release_checklist.py --dry-run  OK
+```
+
+Latencia medida del binario `xtask` ya compilado (Windows/MSVC, proceso
+completo incluyendo arranque): `check-complexity` ~1.22 s, `check-hygiene`
+~0.77 s, `check-features` ~0.02 s. No se re-ejecutó la suite completa del
+workspace en este cierre; `cargo clippy --workspace --all-targets
+--all-features -D warnings` sí quedó verde. Detalle y alternativas descartadas
+en `docs/research/frontier-2026-12-23-xtask-quality-ratchets.md` y
+`specs/xtask_quality_ratchets.md`.
+
+## Cierre SPEC-0263 — seguimiento del guardián xtask (2026-12-23)
+
+Verificación ejecutada en el worktree `feat/heavy-gaps` (Windows/MSVC):
+
+```text
+cargo fmt --all -- --check                              OK
+cargo clippy --workspace --all-targets --all-features -- -D warnings  OK
+cargo test -p xtask                                    66 unit + 37 integration, 0 fallos
+cargo test -p ruscadb --lib                          379 passed, 0 failed (53.7s)
+cargo test -p ruscadb-ffi -- --test-threads=1        25 passed, 0 failed (single-thread)
+cargo test -p ruscadb --test <11 targets dml/join/prepared/ts/executor>  OK
+cargo xtask check-complexity                           128 funciones sobre umbral (157 -> 128)
+cargo xtask check-duplication                          0 pares duplicados (3 -> 0)
+cargo xtask check-hygiene                              0 marcadores en 223 ficheros
+cargo xtask check-features                             77 features coherentes
+cargo xtask api-manifest --check api-baseline.json     API compatible con baseline
+cargo xtask check-size                                 21 ficheros dentro de presupuesto
+cargo xtask check-architecture                         25 crates, 0 ciclos, 0 aristas prohibidas
+cargo xtask check-unsafe                               0 usos sobre presupuesto
+cargo xtask check-specs                                258 specs (258 implemented, 258 real)
+cargo xtask trace                                      878 AC trazados
+cargo xtask contract                                   OK
+cargo xtask audit                                      0 ACs sin test, 0 todo!/unimplemented!
+cargo xtask check-changelog                            OK
+python scripts/check_docs.py                           57 ficheros, 76 enlaces, 0 incidencias
+python scripts/check_ci_config.py                      OK
+python scripts/check_release_checklist.py --dry-run    OK
+```
+
+Mutación (`cargo mutants`, `--in-place` con `cargo clean -p xtask` antes y
+después):
+
+- `hygiene.rs`: 1 mutante, **1 caught** (9 s).
+- `duplication.rs` shard `1/8`: **19 mutantes, 13 caught, 5 missed, 1 unviable**
+  (13/18 = **72.2 %** del shard; exit 2 por los 5 missed). Los 5 missed son
+  condiciones de borde de normalización (`len < 6`, `||`, `is_trivial -> false`)
+  que los tests actuales no fijan; el resto de mutantes (676 en total contando
+  los 5 modulos nuevos de xtask) queda para shards/nightly.
+- Un intento no-in-place de `hygiene.rs` hizo timeout tras 140 s de build
+  frio + 30 s de test; por coste local se acoto la evidencia a in-place.
+
+Suite completa `cargo test --workspace --all-features --locked`: **no
+completada localmente**. Se intento 3 veces (directa, en background y via
+`--no-run`); el entorno reinicio el servidor/cancelo el job durante el enlace
+de los targets all-features (datafusion + tests de integracion), tal como ya
+documenta `docs/research/frontier-2026-12-09-poteto-methods.md` para 16 GB;
+la evidencia de ejecucion completa queda en CI. Los tests de los modulos
+afectados (`-p xtask`, 66+37) y `cargo clippy --workspace --all-targets
+--all-features -- -D warnings` si quedaron verdes.
+
+Decisiones de alcance aplicadas: `coverage_gate.py` y
+`branch_coverage_report.py` ya estan cableados y bloqueando en el job
+`coverage` de `ci.yml` (probados en `crates/xtask/tests/`), y `cargo-deny` /
+`cargo-audit` en el job `security`; no se duplican en xtask. `cargo-machete` /
+`udeps` quedan fuera por requerir herramienta externa/nightly. Detalle en
+`specs/xtask_guardian_followups.md`.

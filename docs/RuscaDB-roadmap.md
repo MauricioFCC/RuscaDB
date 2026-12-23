@@ -7,7 +7,7 @@
 > Este documento es la **fuente de verdad de diseño** (spec-first): el código se
 > deriva de aquí. Identificadores en inglés; documentación en español.
 >
-> **Estado vigente (2026-11-05).** 208 specs implementadas y 707 ACs trazados;
+> **Estado vigente (2026-12-23).** 260 specs (259 implementadas + 1 propuesta) y 883 ACs trazados;
 > cobertura local core 84.9 % / txn 97.0 % / wal 94.0 %. Este documento conserva
 > el diseño y el historial de olas; **no duplica el estado**. Fuentes canónicas:
 > [specs-index](specs-index.md) · [madurez](RuscaDB-maturity.md) ·
@@ -23,7 +23,7 @@
 3. [Seguridad](#6-seguridad-y-hardening) · [Verificación](#7-estrategia-de-verificación-y-calidad) ·
    [Fases](#8-hoja-de-ruta-por-fases) · [Riesgos](#9-registro-de-riesgos-técnicos)
 4. [Referencias](#10-referencias-canon-rsffrs) · Historial de olas (9–21) ·
-   [Estado actual](#estado-actual-2026-11-03)
+   [Estado actual](#estado-actual-2026-12-23)
 
 ---
 
@@ -449,7 +449,7 @@ apunta a la nueva versión. Todo lo demás es recuperable por replay del WAL.
 | FF-03 | Puertos antes que adapters | contrato en `testkit` | 100 % ports implementados | 🔴 |
 | FF-04 | `unsafe` acotado y justificado | `#![forbid(unsafe_code)]` en core; clippy | 0 unsafe en core; 100 % con `// SAFETY:` | 🔴 |
 | FF-05 | Tamaño de módulo | `tokei` | ≤ 500 LOC (warn) / 800 (block) | 🟡 |
-| FF-06 | Tamaño/complejidad de función | clippy | ≤ 60 LOC, complejidad < 10 | 🟡 |
+| FF-06 | Tamaño/complejidad de función | `cargo xtask check-complexity` (ratchet) | ≤ 60 LOC, complejidad ≤ 10; baseline solo baja | 🔴 |
 | FF-07 | Tipos/docs en API pública | clippy `missing_docs` | 0 items sin doc/tipo | 🟡 |
 | FF-08 | Mutation score | `cargo-mutants` | ≥ 70 % (merge) / ≥ 85 % (nightly) | 🔴 |
 | FF-09 | Zero-copy en frontera | test de contrato | 0 copias en ruta caliente | 🟡 |
@@ -945,6 +945,8 @@ completo + commit + CI verde antes de abrir la siguiente.
 | **Ola 6 — escritura MCP + caché persistente + BRDA + RED-first + MVP doc (SPEC-0091..0095)** | ✅ 5/5 | Cierra 2026-10-14: SPEC-0091 (`Database::update(table, id, scalars)` + tools MCP `update`/`delete` read_write-only con RBAC delegado); SPEC-0092 (reporte de ramas BRDA por crate + artefacto JSON en CI); SPEC-0093 (sidecar `<data>.cache.json`: restauración best-effort, invalidación por mutación y omisión en bases cifradas); SPEC-0094 (`cargo xtask red` + job PR `red-first` con `scripts/red_first_gate.py`); SPEC-0095 (`docs/MVP.md` coherente con las Olas 0–6 + guard de contenido). |
 | **Ola 7 — cierre de límites del MVP (SPEC-0096…0105)** | ✅ 10/10 | 2026-10-14/16: SPEC-0096 (paginación `LIMIT/OFFSET`), SPEC-0097 (`SELECT DISTINCT`), SPEC-0098 (gate de mutación robusto; MS_diff 100 %), SPEC-0099 (`LEFT [OUTER] JOIN`), SPEC-0100 (provider LLM del harness: llama.cpp local / OpenAI prod), SPEC-0101 (compactación de índices derivados tras `reap`), SPEC-0102 (`RETURNING` en DML), SPEC-0103 (`RIGHT`/`FULL`/`CROSS JOIN`), SPEC-0104 (varios índices secundarios por tabla; catálogo v3/v4 con lectura v1/v2) y SPEC-0105 (`rollback` en modo cifrado: replay del WAL con la clave de apertura, sin tocar disco; límite retirado de `docs/MVP.md`). **448 AC trazados**. Pendiente: JOIN con `WHERE`/`ORDER BY`, KMS/HSM externo (Ola 8); `MERGE` SQL:2003 fuera de alcance. |
 | **Ola 8 — cierre de límites del MVP (SPEC-0106…0108)** | ✅ 3/3 | 2026-10-17/21: SPEC-0106 (pool acotado en modo cifrado: overlay `page_id → (lsn, offset)` + materialización perezosa desde commit records; `rollback` sin `replay()`; límite del pool retirado de `docs/MVP.md`, sustituido por «WAL sin checkpoint en cifrado») y **SPEC-0107** (`INSERT … ON CONFLICT (cols) DO NOTHING | DO UPDATE SET col = literal | excluded.col` con `RETURNING`; ambigüedad atómica; sin keywords nuevos). **464 AC trazados**. SPEC-0108 (`JOIN` con `WHERE`/`ORDER BY`) cerrado. Ola 8 completa. |
+| **Ciclo frontier 44 (follow-ups viables)** | ? | 2026-12-02: SPEC-0222 cursores fase 2, SPEC-0223 spill RIGHT/FULL, SPEC-0224 pgwire auth/TLS, SPEC-0225 CAST/CONCAT y SPEC-0226 ORDER BY top-k; 14 ACs nuevos. |
+| **Ciclo frontier 43 (gaps pesados)** | ? | 2026-12-02: research SOTA + SPEC-0215..0221 implementadas y verificadas: WASM/navegador, HNSW bulk, cursores, spill de join, Flight, adapters locales y evidencia PQC. |
 | **Ciclo frontier 42 (AST completo)** | ✅ | 2026-12-02: prepared reutiliza AST para SELECT con joins/agregados/subconsultas/set-ops/CTE, DML y ON CONFLICT. |
 | **Ciclo frontier 41 (SBOM)** | ✅ | 2026-12-01: SBOM CycloneDX desde `cargo metadata` y publicación como asset del release. |
 | **Ciclo frontier 40 (page reclamation + IPC)** | ✅ | 2026-12-01: `drop_index`/`drop_table` liberan heap+índices a la free-list, `create_table` reutiliza páginas e `insert_arrow_ipc` ingesta stream/file atómico. |
@@ -967,7 +969,7 @@ completo + commit + CI verde antes de abrir la siguiente.
 | **Ciclo frontier 20 (robustez)** | ✅ 9 ítems | 2026-11-03: saneo de nombres Prometheus + request HTTP incremental + sockets bloqueantes; `bench-gate` con umbrales validados y tope JSON 8 MiB; `open_database`/`withDatabase` con cierre garantizado; conformance CI ubuntu+windows; `retired_len` ante mutex envenenado; `scripts/check_disk.py`; guard CI del job conformance. |
 | **Ciclo frontier 19 (auditoría SPEC-0194..0198)** | ✅ 3 huecos | 2026-11-03: research trail en `docs/research/frontier-2026-11-03-spec-audit.md`. **SPEC-0196** fixture tipado Float/Text/Bool/NULL + caso de error y normalización JCS de flotantes (AC-0196-05); **SPEC-0198** gate endurecido contra cobertura reducida/entradas inválidas (AC-0198-05); **SPEC-0194** gate determinista N/2N/4N por conteo de comparaciones (AC-0194-04). **SPEC-0197** 405 + registry vivo + límite de concurrencia (AC-0197-04/05). Hash py/node `c66d25c5…`. |
 | **Ciclo frontier 17 (SPEC-0194..0198)** | ✅ 5/5 | Auditoría de madurez (`docs/RuscaDB-maturity.md`): **SPEC-0194** sets en hot paths (O(n²)→O(n log n)), **SPEC-0195** reclaim `aborted` MVCC vía `reap`, **SPEC-0196** conformance Python/Node con hash común + tamper gate en CI y WASM parse-level, **SPEC-0197** endpoint HTTP Prometheus, **SPEC-0198** recall@10/grafos/SQL y gate `xtask bench-gate`. |
-| **Ciclo frontier 16 (SPEC-0180, SPEC-0193)** | ✅ 2/2 | SPEC-0180 (ML-KEM-768 FIPS 203 con libcrux-ml-kem verificado + híbrido X25519 + keystore + KAT ACVP; feature OFF por defecto) y SPEC-0193 (aristas con payload JSON + `ts_unix`, `ON CONFLICT`, tabla interna `__ruscadb_edge_meta` y rollback MVCC observable). |
+| **Ciclo frontier 16 (SPEC-0180, SPEC-0193)** | ✅ 2/2 | SPEC-0180 (ML-KEM-768 FIPS 203 con libcrux-ml-kem verificado + híbrido X25619 + keystore + KAT ACVP; feature OFF por defecto) y SPEC-0193 (aristas con payload JSON + `ts_unix`, `ON CONFLICT`, tabla interna `__ruscadb_edge_meta` y rollback MVCC observable). |
 | **Ciclo frontier 10–14 (SPEC-0187..0192)** | ✅ 6/6 | 2026-11-02: SPEC-0187 (CRDT bytes + `last_tx_id` + manifiesto `FEATURES`), SPEC-0188 (`doctor` + métricas), SPEC-0189 (`max_result_rows` + `query_timeout_ms`), SPEC-0190 (conformance baseline), SPEC-0191 (`migrate --db check`), SPEC-0192 (`cargo xtask gc` de artefactos regenerables). Además SPEC-0162/0163/0165/0185/0186 pasan a `implemented`: tablas derivadas, CTE recursivo, ventanas `OVER`, `RELATE` + paths BFS y `execute_script` (`LET`/`IF`/`RETURN`). |
 | Líneas futuras (sin spec aún) | ⏳ | **Flujos (análisis 2026-10-13, P0 — resto)**: code review multi-agente cableado (FF-11); retro T2-LLM-judge programada. **Producto**: modelo cross-encoder entrenado (requiere runtime ML, ver ADR-016; alternativa estática en SPEC-0083). **Alternativas evaluadas 2026-11-03** (spill hash join, sort-merge, streaming, pgwire TCP, KMS/HSM, mdBook/Vale/EN): ver `docs/RuscaDB-backlog.md` § Alternativas. **Propuestas formales**: SPEC-0201 (cost planner + stats) y SPEC-0202 (TLS/auth del scrape). |
 | Fachada `ruscadb` (ergonomía + GC) | ✅ | SPEC-0028 |
@@ -1152,7 +1154,7 @@ Implementados (20 reales; TDD adversarial + mutation, features pure-Rust on por 
 - SPEC-0177 (BlockMax WAND: BlockMaxWand): implementado (real).
 - SPEC-0178 (Gorilla TS: GorillaTs): implementado (real).
 - SPEC-0179 (CRDT sync: CrdtSyncReal): implementado (real).
-- SPEC-0180 (Post-quantum: ML-KEM-768 + híbrido X25519 con libcrux-ml-kem verificado + KAT ACVP): implementado (feature off por defecto; ADR-0180).
+- SPEC-0180 (Post-quantum: ML-KEM-768 + híbrido X25619 con libcrux-ml-kem verificado + KAT ACVP): implementado (feature off por defecto; ADR-0180).
 
 ## Ola 15 - Cierre de stubs (SPEC-0113/0131/0136/0137/0139/0150/0151) - madurez: 7 reales, 0 stubs
 
@@ -1232,14 +1234,53 @@ con tests de aceptacion que verifican comportamiento (no solo la firma):
 - **SPEC-0185** implementada: `RELATE` + navegación `->label->` con BFS `O(V+E)`.
 - **SPEC-0186** implementada: `LET`/`IF`/`RETURN` con contexto por query.
 
-## Estado actual (2026-11-03)
+## Ola 22 - Matriz de features y fallbacks (2026-12-23, SPEC-0261)
 
-- 23 crates, 208 specs (`implemented`), 707 ACs trazados.
+- **Compilacion**: `ruscadb` compila con `--no-default-features` y con cada
+  una de las 77 features individuales; `FEATURES` y las implicaciones de
+  `Cargo.toml` quedan alineadas y cubiertas por tests.
+- **Fallbacks**: KNN cuantizado/filtrado (exacto/FVS), GC MVCC
+  (`deleted_tx < watermark`) y `page_fingerprint` (`crc32c`) conservan el
+  contrato sin la feature opcional; el resto de APIs dependientes de feature
+  queda gateado.
+- **Evidencia**: `crates/ruscadb/tests/feature_matrix.rs` (3 ACs) y
+  `docs/research/frontier-2026-12-23-feature-matrix-fallbacks.md`.
+
+## Ola 23 - xtask como guardian: complejidad, higiene y features (2026-12-23, SPEC-0262)
+
+- **Complejidad (FF-06)**: `cargo xtask check-complexity [--update]` mide
+  lineas y complejidad ciclomatica simple por funcion de produccion; umbrales
+  `[complexity]` en `architecture.toml` (60/10) y baseline
+  `complexity-baseline.txt` que solo baja (157 funciones congeladas).
+- **Higiene**: `cargo xtask check-hygiene` prohibe `unwrap`/`expect`/`panic!`/
+  `todo!`/`unimplemented!`/`dbg!` fuera de `#[cfg(test)]`; `missing_docs`,
+  `unwrap_used` y `expect_used` pasan a `deny` en `[workspace.lints]`.
+- **Features**: `cargo xtask check-features` valida `FEATURES` (77) contra
+  `[features]`, `default` e implicaciones sin compilar.
+- **Evidencia**: `crates/xtask/tests/guardians.rs`, 5 ACs y research
+  `docs/research/frontier-2026-12-23-xtask-quality-ratchets.md`.
+
+## Ola 24 - Seguimiento del guardian xtask (2026-12-23, SPEC-0263)
+
+- **Duplicacion**: `cargo xtask check-duplication [--update]` con ventana de
+  12 lineas normalizadas, baseline `duplication-baseline.txt` (0 pares tras
+  deduplicar `eval.rs`, unificar `topk`-`join` y factorizar wrappers FFI).
+- **Complejidad**: el escaner distingue `||` de closure vacia; baseline
+  157 -> 128 funciones (19 entradas cerradas: helpers en `xtask`, `eval.rs`,
+  `ts_api`, `dml`, `prepared_api`, `parser` y refactors de `guards`/`main`).
+- **API publica**: `api-baseline.json` y
+  `cargo xtask api-manifest --check api-baseline.json` en T1/release/docs.
+- **Decisiones**: coverage/branch y cargo-deny siguen en sus jobs de CI ya
+  cableados (no se duplican en xtask); evidencia de suite completa y
+  `cargo mutants` en `docs/verification.md`.
+
+## Estado actual (2026-12-23)
+
+- 25 crates, 260 specs (259 `implemented` + 1 `proposed`), 883 ACs trazados.
 - **Fuente de verdad de madurez**: `docs/RuscaDB-gap-register.md` (tabla por
   spec, stubs declarados y gaps residuales). Este documento no duplica ese
   estado para evitar drift.
-- Madurez declarada: **208 specs `implemented`, 208 `real`, 0 `stub`,
-  0 `placeholder`** (ML-KEM implementado; feature off por defecto, ver
+- Madurez declarada: **260 specs (259 `implemented` + 1 `proposed`), 259 `real` + 0 `stub` + 1 `placeholder`** (ML-KEM implementado; feature off por defecto, ver
   `docs/adr/ADR-0180-post-quantum.md`).
 - Contratos de dependencia declarados en `architecture.toml` (obligatorio).
 

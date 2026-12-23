@@ -89,6 +89,8 @@ pub fn expr_depth(expression: &Expr) -> usize {
         Expr::Like { expr, pattern, .. } => 1 + expr_depth(expr).max(expr_depth(pattern)),
         Expr::Coalesce(items) => 1 + items.iter().map(expr_depth).max().unwrap_or(1),
         Expr::Nullif(left, right) => 1 + expr_depth(left).max(expr_depth(right)),
+        Expr::Cast { expr, .. } => 1 + expr_depth(expr),
+        Expr::Concat(items) => 1 + items.iter().map(expr_depth).max().unwrap_or(1),
         Expr::Case {
             operand,
             branches,
@@ -175,6 +177,8 @@ fn expr_cost(expression: &Expr) -> u64 {
         Expr::Like { expr, pattern, .. } => expr_cost(expr).saturating_add(expr_cost(pattern)),
         Expr::Coalesce(items) => items.iter().map(expr_cost).sum(),
         Expr::Nullif(left, right) => expr_cost(left).saturating_add(expr_cost(right)),
+        Expr::Cast { expr, .. } => expr_cost(expr),
+        Expr::Concat(items) => items.iter().map(expr_cost).sum(),
         Expr::Case {
             operand,
             branches,

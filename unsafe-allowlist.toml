@@ -22,6 +22,9 @@ ruscadb-wal = 0
 # frontera). +3 (extensión): `insert_batch_jsonl` (atributo + CStr table/path).
 # El resto del presupuesto es histórico.
 ruscadb-ffi = 108
+# ABI C m?nima del reactor WASI (SPEC-0215): atributos no_mangle + buffers
+# lineales con `// SAFETY:`. Sin l?gica de negocio insegura.
+ruscadb-wasm-wasi = 16
 ruscadb-py = 0
 ruscadb-node = 0
 ruscadb = 0

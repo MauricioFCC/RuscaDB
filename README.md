@@ -26,7 +26,7 @@ relational, document, graph, vector and time-series data plus multimodal blobs i
 a single database directory, queried through **one extended-SQL language (RQL)**.
 
 > **Status: early development (`0.1.0`, unreleased).** The workspace spans
-> **23 crates**. Current spec/AC/test evidence lives in
+> **25 crates**. Current spec/AC/test evidence lives in
 > [`docs/specs-index.md`](docs/specs-index.md),
 > [`docs/verification.md`](docs/verification.md) and the
 > [documentation map](docs/README.md). The engine is under active construction;
@@ -218,8 +218,9 @@ flowchart TB
 
 - Optional encryption at rest (AEAD XChaCha20-Poly1305; Argon2id KDF) for the
   WAL and the blob store; see [`specs/encrypted_at_rest.md`](specs/encrypted_at_rest.md).
-- `unsafe` is only allowed in `ruscadb-ffi`, with a per-crate budget and a
-  `// SAFETY:` justification on every block. Every other crate is
+- `unsafe` is only allowed in `ruscadb-ffi` and the minimal WASI ABI
+  (`ruscadb-wasm-wasi`), with a per-crate budget and a `// SAFETY:`
+  justification on every block. Every other crate is
   `#![forbid(unsafe_code)]`.
 - Supply chain: `cargo-deny`, `cargo-audit`, CycloneDX SBOM and gitleaks.
 - Operations runbook (open/lock, schema migrations, backup & restore, key

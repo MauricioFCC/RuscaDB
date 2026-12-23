@@ -10,6 +10,7 @@
 
 mod distance;
 mod hnsw;
+mod nndescent;
 mod quant;
 mod rng;
 

@@ -5,6 +5,7 @@
 //! **GeoHash** (prefijo comun = proximidad) y **curva de Hilbert** (localidad
 //! espacial para ordenar/particionar en 1-D).
 
+#[cfg(feature = "spatial")]
 use crate::rtree_split::RTreeSplit;
 
 /// Punto en el plano.
@@ -128,6 +129,7 @@ impl Rect {
 }
 
 /// R-tree con poda por MBR.
+#[cfg(feature = "spatial")]
 #[derive(Debug, Clone, Default)]
 pub struct RTree {
     /// Puntos insertados (para KNN).
@@ -136,6 +138,7 @@ pub struct RTree {
     index: RTreeSplit,
 }
 
+#[cfg(feature = "spatial")]
 impl RTree {
     /// Crea un R-tree vacio.
     ///
@@ -355,7 +358,9 @@ pub fn hilbert_index(x: u64, y: u64, order: u32) -> u64 {
 
 #[cfg(test)]
 mod tests {
-    use super::{Point, RTree, Rect, geohash_decode, geohash_encode, hilbert_index};
+    #[cfg(feature = "spatial")]
+    use super::RTree;
+    use super::{Point, Rect, geohash_decode, geohash_encode, hilbert_index};
 
     #[test] // @spec AC-0112-01
     fn test_ac_0112_01_geo_distance() {
@@ -380,6 +385,7 @@ mod tests {
         assert!(!rect.intersects(&far));
     }
 
+    #[cfg(feature = "spatial")]
     #[test]
     fn test_rtree_knn() {
         let mut tree = RTree::new();
@@ -391,6 +397,7 @@ mod tests {
         assert_eq!(nearest[0], Point::new(0.0, 0.0));
     }
 
+    #[cfg(feature = "spatial")]
     #[test]
     fn test_rtree_range_query() {
         let mut tree = RTree::new();

@@ -1,5 +1,6 @@
 //! Tests de aceptación de la feature `prepared` (SPEC-0148).
 
+#![cfg(feature = "prepared")]
 #![allow(clippy::expect_used)]
 
 use ruscadb::PreparedStatement;

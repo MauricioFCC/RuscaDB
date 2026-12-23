@@ -116,6 +116,7 @@ impl Database {
     /// Errors:
     ///     [`RuscaError::TableNotFound`] / [`RuscaError::ColumnNotFound`] /
     ///     [`RuscaError::TypeMismatch`] si el esquema no es valido.
+    #[cfg(feature = "gorilla-ts")]
     pub fn ts_compress(
         &mut self,
         table: &str,
@@ -136,6 +137,7 @@ impl Database {
     ///
     /// Returns:
     ///     Valores reconstruidos bit a bit.
+    #[cfg(feature = "gorilla-ts")]
     pub fn ts_decompress(&self, bytes: &[u8]) -> Vec<f64> {
         crate::gorilla_ts::GorillaTs::new().decode(bytes)
     }
@@ -187,14 +189,26 @@ fn extract_points(
     let records = heap_scan(database, def)?;
     let mut points = Vec::with_capacity(records.len());
     for (_, record) in records {
-        if !is_visible(&snapshot, &record) {
-            continue;
+        if let Some(point) = visible_series_point(&record, &snapshot, ts_col, value_col)? {
+            points.push(point);
         }
-        let ts_ms = temporal_ms(&record, ts_col)?;
-        let value = metric_value(&record, value_col)?;
-        points.push(SeriesPoint { ts_ms, value });
     }
     Ok(points)
+}
+
+/// Extrae un punto visible de la serie (o `None` si la version no es visible).
+fn visible_series_point(
+    record: &Record,
+    snapshot: &ruscadb_txn::Snapshot,
+    ts_col: &str,
+    value_col: Option<&str>,
+) -> Result<Option<SeriesPoint>, RuscaError> {
+    if !is_visible(snapshot, record) {
+        return Ok(None);
+    }
+    let ts_ms = temporal_ms(record, ts_col)?;
+    let value = metric_value(record, value_col)?;
+    Ok(Some(SeriesPoint { ts_ms, value }))
 }
 
 /// Verifica que la columna exista en el esquema de la tabla.

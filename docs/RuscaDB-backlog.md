@@ -13,7 +13,7 @@
 | D3 | Window `OVER (PARTITION/ORDER)` | SPEC-0165 | implemented/real | — | implementado `Projection` con ventanas y `WindowSpec` |
 | D4 | `RELATE` + paths `->label->` | SPEC-0185 | implemented/real | — | implementado `Statement::Relate` + paths BFS encadenados |
 | D5 | `LET`/`IF`/`RETURN` | SPEC-0186 | implemented/real | — | implementado `execute_script` con contexto por llamada |
-| D6 | ML-KEM FIPS 203 | SPEC-0180 | implemented/real | auditoría externa pendiente (feature off por defecto) | implementado con libcrux-ml-kem (hax/F*) + KAT ACVP; híbrido X25519 y keystore |
+| D6 | ML-KEM FIPS 203 | SPEC-0180 | implemented/real | auditoría externa pendiente (feature off por defecto) | implementado con libcrux-ml-kem (hax/F*) + KAT ACVP; híbrido X25619 y keystore |
 | D7 | Payload JSON + `ts_unix` en aristas | SPEC-0193 | implemented/real | — | implementado: tabla interna `__ruscadb_edge_meta` + índice `edge_id`, `SET`/`AT`/`ON CONFLICT` y proyección `{payload, ts_unix}` |
 
 ## Diseño y complejidad por ítem
@@ -66,7 +66,7 @@ Fase 2: variables en `WHERE` (`Expr::Variable`) e `IF` en proyección.
 ### D6 - ML-KEM
 
 Implementado (SPEC-0180): `libcrux-ml-kem` 0.0.11 (formalmente verificado con
-hax/F*) para ML-KEM-768, híbrido X25519+ML-KEM con SHA-256 y keystore
+hax/F*) para ML-KEM-768, híbrido X25619+ML-KEM con SHA-256 y keystore
 `pq_keys`. KAT ACVP/FIPS 203 en `crates/ruscadb-crypto/tests/post_quantum.rs`.
 **Riesgo residual**: no hay auditoría externa independiente; la feature
 `post-quantum` sigue OFF por defecto.
@@ -94,8 +94,8 @@ Informe de madurez: `docs/RuscaDB-maturity.md`. Research:
 
 ## Criterio de aceptación de este cierre
 
-- **208 specs**: 208 `implemented` (0 `proposed`);
-  `cargo xtask audit` en 0 ACs sin test y **707 ACs trazados**.
+- **259 specs implementadas (259) + 1 propuesta (SPEC-0265)**:
+  `cargo xtask audit` en 0 ACs sin test y **883 ACs trazados**.
 - Cada fase conserva ACs, complejidad y tests SQL; todas las specs
   implementadas tienen gates verdes y tests activos (sin scaffolds `#[ignore]`).
 - Lo no aplicado sigue aquí con motivo (auditoría externa PQC, KMS/HSM,
@@ -117,13 +117,22 @@ quede solo en los research docs:
 | Release/instalación | Implementado (SPEC-0208): validador offline, fallback git, docs `--dry-run` | Bajo | crear tag `v*` para publicar |
 | Checklist de release | Implementado (SPEC-0213): checklist, benchmarks y gate offline; tag/push operativos | Bajo | cierre de release |
 | DROP INDEX / DROP TABLE | Implementados en RQL (SPEC-0205/0207/0209); reclamación de páginas y CASCADE pendientes | Medio | siguiente ola de schema |
-| Streaming / cursores con estado | Streaming simple implementado (SPEC-0210); cursores reanudables y streaming de JOIN/agregados/ORDER BY pendientes | Medio | resultados mayores que el presupuesto de memoria |
+| Streaming / cursores con estado | Cursores reanudables implementados (SPEC-0217); streaming de JOIN/agregados/ORDER BY pendiente | Medio | resultados mayores que el presupuesto de memoria |
 | Prepared statements en C-ABI | Implementado (SPEC-0211): prepare/execute_prepared/free + LRU 128, params tipados y wrappers Python/Node | Medio | paridad engine↔drivers (WASM stateless, fuera) |
 | Escritura por lotes / transacciones | Implementado (SPEC-0212): `begin` + `insert_batch` + JSONL spill + Arrow + HNSW `insert_batch`; un commit/build por lote | Alto | inserciones masivas |
 | JOIN de 3+ tablas y no-equi | Diferida | Alto | demanda real; hoy 2 tablas + igualdad |
-| Servidor pgwire TCP | Diferida | Alto | adapter de servidor (fuera del core embebido) |
+| WASM prepared | Implementado (SPEC-0215): motor real en host, `wasm32-wasip1` y navegador (reactor + shim + IndexedDB), LRU y 4 ACs | Alto | `wasm-opt`/release |
+| HNSW paralelo/NN-descent | Implementado (SPEC-0216): `insert_batch_parallel` con NN-Descent determinista, fallback secuencial y 4 ACs | Alto | bench release para objetivo 2x |
+| Arrow Flight | Implementado (SPEC-0219): tonic GetFlightInfo/GetSchema/DoGet/DoPut + TLS fail-closed | Alto | Flight SQL prepared/cat?logo |
+| Auditor?a PQC | Implementado (SPEC-0221): harness/evidencia reproducible; sign-off externo pendiente | Medio | auditor independiente |
+| Servidor pgwire TCP | Implementado (SPEC-0220): loopback TCP + codec v3 | Alto | auth/TLS del adapter |
 | TLS/auth en `metrics-http` | Implementado (SPEC-0202) | Medio | Bearer + rustls con fail-closed |
-| KMS/HSM externo | Fuera de alcance | Alto | requisito de custodia externa |
+| KMS/HSM externo | Implementado (SPEC-0220): trait KeyProvider + local/fail-closed | Alto | adapter AWS/GCP real |
+| Cursores fase 2 | Implementado (SPEC-0222): RowLocator y `heap_for_each_from` | Alto | Bench de tablas grandes |
+| Spill RIGHT/FULL | Implementado (SPEC-0223): matched set + skew | Alto | Bench > memoria |
+| pgwire auth/TLS | Implementado (SPEC-0224): password + rustls | Alto | SCRAM/OIDC |
+| CAST/CONCAT | Implementado (SPEC-0225): INT/FLOAT/TEXT/BOOL + concatenaci?n | Medio | Formato/decimal |
+| ORDER BY top-k streaming | Implementado (SPEC-0226): O(offset+limit) memoria | Medio | ORDER BY sin LIMIT con spill |
 | mdBook/MkDocs | Diferida | Medio | publicación de documentación externa |
 | Vale/spellcheck y traducción EN | Diferida | Medio | documentación pública en inglés |
 

@@ -5,6 +5,7 @@
 > `docs/research/frontier-2026-11-02-ruscadb-maturity.md` y auditoría de cierre
 > en `docs/research/frontier-2026-11-03-spec-audit.md`.
 >
+> **Conteos actualizados 2026-12-15**; la suite es la medición de 2026-11-03.
 > `M(área) = min(ejes)` para no sobredeclarar. L0 ausente, L1 API/stub,
 > L2 funcional, L3 verificado, L4 producción.
 
@@ -12,14 +13,14 @@
 
 | Métrica | Valor |
 |---|---|
-| Specs | **204**, todas `implemented` |
-| ACs | **676** (46 specs con 1 AC; 68 con ≤2) |
-| Madurez declarada | **208 `real`**, 0 sin `maturity` |
-| Suite completa | **229 suites / 1311 tests / 0 fallos** (`-j 4`) |
+| Specs | **260** (259 `implemented` + 1 `proposed`) |
+| ACs | **889** (883 implementados + 6 propuestos) |
+| Madurez declarada | **259 `real` + 0 `stub` + 1 `placeholder`**, 0 sin `maturity` |
+| Suite completa | **241 suites / 1358 tests / 0 fallos / 1 ignorado** (`-j 2`; medición 2026-11-03) |
 | Benchmarks | **3 micro** + tests deterministas de recall, grafos y SQL |
 | Bindings | py/node conformance con hash común + CI; wasm **14 tests** |
 | Mutación | nightly `cargo mutants --workspace` en 8 shards; gate MS ≥ 85 % (local: `gc` 85.3 %, `segmented_wal` 85.7 %) |
-| `unsafe` | solo `ruscadb-ffi` (presupuesto controlado) |
+| `unsafe` | solo `ruscadb-ffi` y la ABI WASI de `ruscadb-wasm-wasi` (presupuesto controlado + `// SAFETY:`) |
 | Dependencias default | pure-Rust; PQC/ONNX/pgwire/S3 opcionales |
 
 **Madurez global**: L2/L3 por área; **ningún área L4** todavía (faltan
@@ -39,8 +40,8 @@ auditoría externa PQC/Jepsen y datasets ANN-Benchmarks/LDBC completos).
 | Crypto | **L2** | AEAD L3; ML-KEM verificado + KAT ACVP | auditoría externa PQC pendiente | — |
 | Bindings | **L1** | py/node wrappers finos, 0 tests unitarios; wasm 14 tests; scripts de conformance py/node con hash común + CI | cobertura unitaria de wrappers | SPEC-0196 |
 | Ops/observabilidad | **L3** | `doctor`, métricas texto, scrape HTTP opt-in con TLS/auth, backup/restore, S3 local, OTLP local | sin OTLP remoto | SPEC-0197/0202 |
-| CI/calidad | **L3** | fmt/clippy/doc, trace/contract/audit, fuzz, loom, MSRV, SBOM, mutación | cobertura no medible local | — |
-| Docs/specs | **L3** | 208 specs, 707 ACs; índice Diátaxis + gate de docs + maturity completo | — | — |
+| CI/calidad | **L3** | fmt/clippy/doc, trace/contract/audit, check-complexity/hygiene/duplication/features, api-baseline, fuzz, loom, MSRV, SBOM, mutación | cobertura no medible local | – |
+| Docs/specs | **L3** | 259 implementadas (+1 propuesta), 883 ACs trazados; índice Diátaxis + gate de docs + maturity completo | — | — |
 
 ## 3. Gaps priorizados
 
@@ -77,5 +78,5 @@ auditoría externa PQC/Jepsen y datasets ANN-Benchmarks/LDBC completos).
 ## 6. Criterio de cierre de este informe
 
 - Specs de mejora con ACs medibles y tests activos (sin scaffolds `#[ignore]`).
-- Gates `trace`/`contract`/`audit` verdes: 208 specs, 707 ACs.
+- Gates `trace`/`contract`/`audit` verdes: 259 implementadas (+1 propuesta), 883 ACs trazados.
 - Los gaps no implementados quedan declarados en este informe y en el backlog.

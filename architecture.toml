@@ -20,7 +20,8 @@
 "ruscadb-txn" = ["ruscadb-core"]
 "ruscadb-btree" = ["ruscadb-core"]
 "ruscadb-fvs" = ["ruscadb-core", "ruscadb-vector"]
-"ruscadb-wasm" = ["ruscadb-core", "ruscadb-query", "ruscadb-vector", "ruscadb-fts", "ruscadb-fvs", "ruscadb-crypto"]
+"ruscadb-wasm" = ["ruscadb-core", "ruscadb-query", "ruscadb-vector", "ruscadb-fts", "ruscadb-fvs", "ruscadb-crypto", "ruscadb"]
+"ruscadb-wasm-wasi" = ["ruscadb-wasm", "ruscadb", "ruscadb-core"]
 "ruscadb-ffi" = ["ruscadb-core", "ruscadb"]
 "ruscadb-py" = ["ruscadb-ffi"]
 "ruscadb-node" = ["ruscadb-ffi"]
@@ -30,6 +31,7 @@
 "ruscadb-ts" = ["ruscadb-core"]
 "ruscadb-mcp" = ["ruscadb"]
 "ruscadb-cli" = ["ruscadb", "ruscadb-mcp"]
+"ruscadb-exec" = ["ruscadb-core"]
 "xtask" = []
 
 # Ratchet de tamaño por fichero (SPEC-0214). `cargo xtask check-size` mide los
@@ -37,3 +39,11 @@
 # `size-baseline.txt` (solo baja). Bajarlo es una decisión explícita.
 [size]
 threshold = 800
+
+# Ratchet de complejidad por funcion (SPEC-0262, FF-06). `cargo xtask
+# check-complexity` mide lineas y complejidad ciclomatica simple en produccion;
+# las funciones que superan el umbral se congelan en `complexity-baseline.txt`
+# (solo baja).
+[complexity]
+max_lines = 60
+max_cyclomatic = 10

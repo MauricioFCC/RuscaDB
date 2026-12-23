@@ -14,6 +14,9 @@
 use ruscadb_core::{Record, RuscaError};
 use ruscadb_storage::{PAGE_SIZE, Page, PageId};
 
+mod iterate;
+pub(crate) use iterate::{heap_for_each, heap_for_each_from};
+
 use crate::catalog::Catalog;
 use crate::database::Database;
 
@@ -610,9 +613,22 @@ pub(crate) fn blank_slotted_page(id: PageId) -> Page {
 /// Errors:
 ///     [`RuscaError::CorruptManifest`] si una página o fila es inválida;
 ///     el error que devuelva `visit`.
+/// Recorre una p?gina completa (desde el slot 0).
 fn for_each_page_row<F>(
     database: &mut Database,
     id: PageId,
+    visit: &mut F,
+) -> Result<bool, RuscaError>
+where
+    F: FnMut(RowLocator, Record) -> Result<bool, RuscaError>,
+{
+    for_each_page_row_from(database, id, 0, visit)
+}
+
+fn for_each_page_row_from<F>(
+    database: &mut Database,
+    id: PageId,
+    start_slot: u32,
     visit: &mut F,
 ) -> Result<bool, RuscaError>
 where
@@ -624,7 +640,7 @@ where
         return Ok(true);
     }
     let slots = parse_slots(page.data())?;
-    for (slot, (offset, length)) in slots.iter().enumerate() {
+    for (slot, (offset, length)) in slots.iter().enumerate().skip(start_slot as usize) {
         let bytes = slot_bytes(page.data(), *offset, *length)?;
         let record = if is_stub(bytes) {
             let total_len = u64::from_le_bytes(
@@ -661,39 +677,6 @@ fn collect_page_rows(
         rows.push((locator, record));
         Ok(true)
     })?;
-    Ok(())
-}
-
-/// Recorre el heap completo en streaming, sin materializar las filas.
-///
-/// A diferencia de [`heap_scan`], que devuelve `Vec<(RowLocator, Record)>`,
-/// esta variante entrega cada fila al callback y permite cortar el recorrido
-/// devolviendo `false` (SPEC-0210), manteniendo memoria O(1) en filas.
-///
-/// Args:
-///     database: Base abierta.
-///     table: Definición de la tabla.
-///     visit: Callback por fila; `false` corta el recorrido.
-///
-/// Returns:
-///     `()`; el callback decide cuándo parar.
-///
-/// Errors:
-///     [`RuscaError::CorruptManifest`] si una página del heap es inválida;
-///     el error que devuelva `visit`.
-pub(crate) fn heap_for_each<F>(
-    database: &mut Database,
-    table: &crate::catalog::TableDef,
-    mut visit: F,
-) -> Result<(), RuscaError>
-where
-    F: FnMut(RowLocator, Record) -> Result<bool, RuscaError>,
-{
-    for raw in &table.pages {
-        if !for_each_page_row(database, PageId(*raw), &mut visit)? {
-            break;
-        }
-    }
     Ok(())
 }
 

@@ -172,7 +172,9 @@ impl TlsConfig {
 
 /// Construye la configuración rustls (falla cerrado si el PEM es inválido).
 #[cfg(feature = "metrics-http-tls")]
-fn build_tls_config(config: &TlsConfig) -> std::io::Result<std::sync::Arc<rustls::ServerConfig>> {
+pub(crate) fn build_tls_config(
+    config: &TlsConfig,
+) -> std::io::Result<std::sync::Arc<rustls::ServerConfig>> {
     use std::io::Cursor;
 
     let certs =

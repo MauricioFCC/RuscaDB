@@ -66,9 +66,9 @@ mod tests {
         assert_eq!(ranking[0].0, 0, "documento exacto debe ser primero");
     }
 
-    /// AC-0223-01: el comportamiento ASCII previo no cambia.
-    #[test] // @spec AC-0223-01
-    fn test_ac_0223_01_ascii_intacto() {
+    /// AC-0264-01: el comportamiento ASCII previo no cambia.
+    #[test] // @spec AC-0264-01
+    fn test_ac_0264_01_ascii_intacto() {
         let exact = FuzzyScorer::score(1.0, "hello", "hello", 1.0);
         assert!((exact - 1.0).abs() < 1e-12, "exacto = {exact}");
         let fuzzy = FuzzyScorer::score(0.0, "hello", "hallo", 1.0);
@@ -76,9 +76,9 @@ mod tests {
         assert!(exact > fuzzy);
     }
 
-    /// AC-0223-02: la similitud normaliza por caracteres, no por bytes.
-    #[test] // @spec AC-0223-02
-    fn test_ac_0223_02_unicode_por_caracteres() {
+    /// AC-0264-02: la similitud normaliza por caracteres, no por bytes.
+    #[test] // @spec AC-0264-02
+    fn test_ac_0264_02_unicode_por_caracteres() {
         // "café" son 4 caracteres (5 bytes); distancia 1 => 1 - 1/4 = 0.75.
         let value = FuzzyScorer::score(0.0, "café", "cafe", 1.0);
         assert!((value - 0.75).abs() < 1e-12, "similitud = {value}");
@@ -90,9 +90,9 @@ mod tests {
         );
     }
 
-    /// AC-0223-03: la similitud queda siempre en `[0, 1]`.
-    #[test] // @spec AC-0223-03
-    fn test_ac_0223_03_similitud_acotada() {
+    /// AC-0264-03: la similitud queda siempre en `[0, 1]`.
+    #[test] // @spec AC-0264-03
+    fn test_ac_0264_03_similitud_acotada() {
         let pairs = [
             ("", ""),
             ("abc", ""),
@@ -115,9 +115,9 @@ mod tests {
         assert!((FuzzyScorer::score(0.0, "abc", "xyz", 1.0)).abs() < 1e-12);
     }
 
-    /// AC-0223-04: no queda una copia local de la distancia.
-    #[test] // @spec AC-0223-04
-    fn test_ac_0223_04_sin_copia_local() {
+    /// AC-0264-04: no queda una copia local de la distancia.
+    #[test] // @spec AC-0264-04
+    fn test_ac_0264_04_sin_copia_local() {
         let source = include_str!("fts_scoring.rs");
         let local_fn = concat!("fn ", "levenshtein");
         assert!(

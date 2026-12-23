@@ -1,4 +1,4 @@
-# RuscaDB — Registro de gaps y madurez (2026-10-29)
+# RuscaDB — Registro de gaps y madurez (2026-12-15)
 
 > Inventario del estado real del repositorio tras cerrar la Ola 14. Cada spec de
 > frontera (SPEC-0161..0180) se clasifica por **madurez** para evitar el
@@ -12,19 +12,19 @@
 > - **placeholder**: no ofrece seguridad/funcionalidad real; feature off por
 >   defecto y spec en `proposed`.
 >
-> Gates verificados: clippy, fmt, trace (568 AC), contract, architecture,
+> Gates verificados: clippy, fmt, trace (883 AC), contract, architecture,
 > unsafe, CI config — todos verdes.
 
 ## 1. Inventario del repositorio
 
 | Componente | Cantidad |
 |---|---|
-| Crates del workspace | 23 |
-| Specs SDD (`specs/*.md`) | 176 (175 `implemented`, 1 `proposed`) |
-| AC trazados (`cargo xtask trace`) | 568 |
-| Tests (archivos `.rs` en tests/) | 148 |
-| LOC Rust (aprox.) | 66 957 |
-| Docs en `docs/` | 14 archivos (+1 ADR local) |
+| Crates del workspace | 25 |
+| Specs SDD (`specs/*.md`) | 260 (259 `implemented` + 1 `proposed`) |
+| ACs declarados | 889 (883 implementados trazados + 6 propuestos) |
+| Tests (archivos `.rs` en tests/) | 198 |
+| LOC Rust (aprox.) | 78 132 |
+| Docs en `docs/` | 18 archivos (+1 ADR local) |
 
 ## 2. Madurez por spec (Ola 14, SPEC-0161..0180)
 
@@ -49,7 +49,7 @@
 | SPEC-0177 | `BlockMaxWand` | **real** | DAAT con poda por bloque; `search == brute_force` para k=1..25 |
 | SPEC-0178 | `GorillaTs` | **real** | XOR con ventanas, exacto para NaN/-0.0/inf, sensor estable <2 B/valor |
 | SPEC-0179 | `CrdtSyncReal` | **real** | LWW + reloj vectorial, semirreticulo verificado |
-| SPEC-0180 | `MlKem` / `HybridKem` | **real** | ML-KEM-768 FIPS 203 con `libcrux-ml-kem` (hax/F*) + KAT ACVP; híbrido X25519; feature off por defecto y auditoría externa pendiente |
+| SPEC-0180 | `MlKem` / `HybridKem` | **real** | ML-KEM-768 FIPS 203 con `libcrux-ml-kem` (hax/F*) + KAT ACVP; híbrido X25619; feature off por defecto y auditoría externa pendiente |
 
 **Resumen**: 20 reales, 0 stubs, 0 placeholders con decisión documentada.
 
@@ -70,7 +70,7 @@
 ## 4. Gap cerrado (SPEC-0180)
 
 **ML-KEM (FIPS 203) implementado** con `libcrux-ml-kem` 0.0.11 (formalmente
-verificado con hax/F*), híbrido X25519+ML-KEM con SHA-256 y keystore
+verificado con hax/F*), híbrido X25619+ML-KEM con SHA-256 y keystore
 `pq_keys`. KAT oficial ACVP/FIPS 203 en
 `crates/ruscadb-crypto/tests/post_quantum.rs`. La feature `post-quantum`
 permanece **off por defecto** y la auditoría externa sigue pendiente. Ver
@@ -115,19 +115,14 @@ existentes (page manager, HNSW, planner, TS, columnar).
 
 ### Pendiente (no bloqueante)
 
-- ~~Endpoint HTTP de scrape Prometheus~~: **cerrado** con `metrics-http`
-  (SPEC-0197): `GET /metrics`, Bearer/TLS fail-closed (SPEC-0202) y
-  `POST/otros` → 405.
-- Aplicar zstd al formato fisico de pagina columnar (hoy ALP/FOR propios).
-- Streaming de JOIN/agregados/`ORDER BY` y cursores reanudables (SPEC-0210
-  cubre solo `SELECT` simple).
-- Prepared statements solo en WASM (el C-ABI, Python y Node ya los exponen,
-  SPEC-0211); el modulo WASM es stateless y no tiene handle de motor.
-- Arrow IPC/Flight y HNSW paralelo/NN-descent (la ingesta `RecordBatch` y el
-  `insert_batch` secuencial ya existen, SPEC-0212).
-- ~~Reclamacion de paginas tras `DROP INDEX`/`DROP TABLE`~~: **cerrado**
-  (free-list persistida; `create_table` reutiliza).
-
+- **Sin gaps de implementacion del core**: 259 specs `implemented` + 1 `proposed` (SPEC-0265), 0 `stub`.
+- zstd en el formato fisico columnar (hoy ALP/FOR propios).
+- Streaming de JOIN/agregados/`ORDER BY` (cursores simples ya en SPEC-0217).
+- Adapters externos reales (S3 SigV4, KMS AWS/GCP, ONNX `ort`) y Flight SQL
+  prepared/catalogo: puertos y fail-closed ya en SPEC-0219/0220; el adapter
+  concreto se inyecta.
+- Follow-ups sin spec dedicada y viabilidad:
+  `docs/research/frontier-2026-12-02-missing-specs.md`.
 ## 6. Mutation testing (modulos nuevos)
 
 Comando por modulo (filtra los tests del modulo para que cada mutante sea
@@ -190,40 +185,54 @@ Detalle, fuentes y plan de desbloqueo: `docs/research/frontier-2026-10-29.md`
 
 ## 8. Siguiente paso recomendado
 
-Quedan adapters externos de §7 (Lance, pgwire TCP, KMS/HSM, OTLP HTTP, S3
-real, ONNX runtime), el **spill de hash join**, los **cursores reanudables y
-streaming de JOIN/agregados/ORDER BY**, **WASM prepared**
-(requiere handle/motor en WASM), **Arrow Flight** (IPC stream/file ya
-soportado), **HNSW paralelo/NN-descent**. El endpoint Prometheus ya está en
-`metrics-http` (SPEC-0197). El gate de mutacion nightly ya es bloqueante
-(>= 85 %) y la cuantizacion/filtrado ya se exponen en RQL y ABI.
+Research SOTA y specs amplias con ACs trazados para todos los gaps pesados:
 
-## 9. Verificacion de gates (2026-11-02)
+| Gap | Spec | Estado | Siguiente paso |
+|---|---|---|---|
+| WASM prepared | SPEC-0215 | `implemented/real` | wasm-opt/release |
+| HNSW paralelo/NN-descent | SPEC-0216 | `implemented/real` | Bench release/corpus grande para el objetivo 2x |
+| Cursores fase 1 | SPEC-0217 | `implemented/real` | Fase 2 ya en SPEC-0222 |
+| Spill de hash join | SPEC-0218 | `implemented/real` | Bench > memoria y tuning de particiones |
+| Arrow Flight | SPEC-0219 | `implemented/real` | Flight SQL prepared/cat?logo queda fuera |
+| Adapters externos | SPEC-0220 | `implemented/real` | S3/ONNX reales se inyectan; local/test + fail-closed |
+| Auditor?a PQC | SPEC-0221 | `implemented/real` | Sign-off externo (operativo) |
+| Cursores fase 2 | SPEC-0222 | `implemented/real` | Locator de p?gina/slot |
+| Spill RIGHT/FULL | SPEC-0223 | `implemented/real` | Matched set + skew |
+| pgwire auth/TLS | SPEC-0224 | `implemented/real` | SCRAM/OIDC futuro |
+| CAST/CONCAT | SPEC-0225 | `implemented/real` | Formato/decimal futuro |
+| ORDER BY top-k streaming | SPEC-0226 | `implemented/real` | ORDER BY sin LIMIT con spill futuro |
+
+Pendientes fuera de esas specs: streaming de JOIN/agregados/ORDER BY (requiere
+operadores con estado y spill), JOIN de 3+ tablas/no-equi y subconsultas
+correlacionadas/laterales. `metrics-http` (SPEC-0197) y el gate de mutación
+nightly ya están cerrados (>= 85 %). Detalle y fuentes:
+`docs/research/frontier-2026-12-02-heavy-gaps.md`.
+
+## 9. Verificacion de gates (2026-12-15)
 
 - `cargo fmt --all -- --check`: OK.
 - `cargo clippy --workspace --all-targets --all-features -- -D warnings`: OK.
-- `cargo test --workspace --all-features -j 4`: ultimo run completo 229 suites,
-  1311 tests, 0 fallos.
-- `cargo xtask trace`: 707 AC trazados.
+- `cargo test --workspace --all-features -j 2`: ultimo run completo 241 suites,
+  1358 tests, 0 fallos, 1 ignorado (ultimo run completo: 2026-11-03).
+- `cargo xtask trace`: 883 AC trazados.
 - `cargo xtask contract`: OK.
 - `cargo xtask check-architecture`: 0 ciclos, 0 aristas prohibidas.
-- `cargo xtask check-unsafe`: OK (presupuesto 93).
+- `cargo xtask check-unsafe`: OK (presupuesto vigente en `unsafe-allowlist.toml`).
 - `scripts/check_ci_config.py`: OK (incluye el gate `mutation-score` y el job
   `conformance` ubuntu+windows con tamper).
 - `python scripts/check_disk.py --min-free-gb 10`: OK (preflight de espacio;
   `target/` llegó a 153.8 GiB en local).
-- `python scripts/check_docs.py`: OK (gate limpio; ?ndice completo).
+- `python scripts/check_docs.py`: OK (52 ficheros, 76 enlaces; índice completo).
 - `python scripts/coverage_gate.py lcov.info --scope …`: PASS en local
   (core 84.9 %, txn 97.0 %, wal 94.0 %; rustup 1.99.0 + llvm-tools-preview).
-- `cargo xtask check-specs`: 208 specs (208 implemented), 208 `real`, 0 `stub`, 0 `placeholder`.
+- `cargo xtask check-specs`: 260 specs (259 implemented + 1 proposed), 259 `real` + 0 `stub` + 1 `placeholder`.
 - `cargo xtask mutation-score`: 85,71 % sobre el run parcial de `segmented_wal`
   (objetivo 85 %); fixture 1/3 -> exit 1.
 
 ## 10. Cierre de stubs y propuestas (2026-11-03)
 
-Estado 2026-11-30: **208 specs `implemented`, 208 `real`, 0 `stub`,
-0 `placeholder`**, 0 codigo sin implementar (audit: 0
-`todo!`/`unimplemented!`, 707 ACs trazados).
+Estado 2026-12-16: **258 specs (258 `implemented` + 0 `proposed`), 258 `real` + 0 `stub`, 0 `placeholder`**, 0 codigo sin implementar (audit: 0
+`todo!`/`unimplemented!`, 878 ACs trazados).
 
 - **RQL frontier cableado**: `SPEC-0162` (tablas derivadas), `SPEC-0163`
   (CTE y `WITH RECURSIVE`), `SPEC-0165` (ventanas `OVER`) y `SPEC-0161`
@@ -233,7 +242,7 @@ Estado 2026-11-30: **208 specs `implemented`, 208 `real`, 0 `stub`,
 - **SPEC-0193**: aristas con payload JSON + `ts_unix`, `ON CONFLICT` y tabla
   interna `__ruscadb_edge_meta`.
 - **SPEC-0180**: ML-KEM-768 FIPS 203 con `libcrux-ml-kem` (hax/F*) + KAT ACVP;
-  híbrido X25519 y keystore `pq_keys`. La feature `post-quantum` sigue OFF por
+  híbrido X25619 y keystore `pq_keys`. La feature `post-quantum` sigue OFF por
   defecto y la auditoría externa queda pendiente (ADR-0180).
 
 Historico (ciclo 4): los siete stubs de storage/protocolo pasaron a `real`:
@@ -303,7 +312,109 @@ Pasaron a `maturity: real` en este ciclo:
 - **`cargo xtask check-specs`**: valida frontmatter (id unico, feature, status),
   `status`/`maturity` permitidos, ACs declarados con el prefijo correcto y
   `implemented` con al menos un AC. Integrado en el job `architecture` de CI.
-- **`docs/specs-index.md`**: indice generado (208 specs) con
+- **`docs/specs-index.md`**: indice generado (260 specs) con
   `cargo xtask gen-specs-index`; fuente unica para ver status y madurez.
-- Estado: **193 `implemented`**, 0 `accepted`, 0 `proposed`; madurez declarada
-  **58 `real`, 0 `stub`, 0 `placeholder`**.
+- Estado: **258 `implemented`**, 0 `accepted`, 0 `proposed`; madurez declarada
+  **258 `real`, 0 `stub`, 0 `placeholder`**.
+
+## 13. Auditoría de paridad 2026-12-16 — specs propuestas
+
+Análisis en `docs/research/frontier-2026-12-16-audit-paridad.md`. 24 specs
+implementadas (`status: implemented`, `maturity: real`) con 84 ACs trazados:
+
+| Spec | Feature | Gap (M) |
+|---|---|---|
+| SPEC-0229 | `encrypted_wal_checkpoint` | M1 |
+| SPEC-0230 | `spill_to_disk` | M2 |
+| SPEC-0231 | `concurrent_writers_facade` | M3 |
+| SPEC-0232 | `multi_process_shared_wal` | M3b |
+| SPEC-0233 | `release_v010_distribution` | M4 |
+| SPEC-0234 | `macro_benchmarks_public` | M5 |
+| SPEC-0235 | `incremental_index_persistence` | M6 |
+| SPEC-0236 | `vectorized_executor` | M7 |
+| SPEC-0237 | `sql_completeness` | M8 |
+| SPEC-0238 | `async_io_native` | M9 |
+| SPEC-0239 | `disk_ann_scale` | M10 |
+| SPEC-0240 | `ai_runtime_ort` | M11 |
+| SPEC-0241 | `htap_columnar_storage` | M12 |
+| SPEC-0242 | `observability_otlp_full` | M13 |
+| SPEC-0243 | `cdc_embedded_replica` | M14 |
+| SPEC-0244 | `incremental_view_live_select` | M15 |
+| SPEC-0245 | `dst_harness` | M16 |
+| SPEC-0246 | `gql_match_wcoj` | M17 |
+| SPEC-0247 | `bindings_ecosystem` | M18 |
+| SPEC-0248 | `docs_en_mdbook` | M19 |
+| SPEC-0249 | `governance_public` | M22 |
+| SPEC-0250 | `supply_chain_security` | M20 |
+| SPEC-0251 | `kms_cloud_adapters` | M20 |
+| SPEC-0252 | `attach_readonly_branching` | M21 |
+
+Gates: `trace`/`audit` exigen tests existentes solo a specs `implemented`;
+las `proposed` declaran tests planificados (`test_ac_*`) sin romper T1.
+
+## 14. Misellium Edge-AI (2026-12-22) — 8 specs implementadas
+
+Portadas desde `misellium_*.md` y renumeradas a SPEC-0253..0260 por colision
+con SPEC-0225..0232 de esta rama. 23 ACs trazados; todas `implemented`/`real`:
+
+| Spec | Feature | Resultado |
+|---|---|---|
+| SPEC-0253 | `columnar_export` | `Database::export_arrow_ipc` (IPC stream, lotes de 1024, NULL/tipos) |
+| SPEC-0254 | `columnar_projection` | `ArrowColumnarTable::project`/`filter` no destructivos + `Boolean` |
+| SPEC-0256 | `mcp_write_guard` | RBAC centralizado MCP, `-32000` estable, `read_only` en `tools/list` |
+| SPEC-0256 | `otel_traces` | `SpanCollector` acotado + spans clave + `SloGate` p99/error rate |
+| SPEC-0257 | `public_api_manifest` | `cargo xtask api-manifest [--json] [--check]` determinista |
+| SPEC-0258 | `rbac_audit_chain` | audit JSONL con `prev_hash`/SHA-256 + `verify_audit_chain` |
+| SPEC-0259 | `store_sync` | `export/apply_sync_delta` LWW con reloj vectorial e idempotencia |
+| SPEC-0260 | `ts_materialized` | agregados OHLCV persistidos + retencion/downsampling opt-in |
+
+## 15. Matriz de features y fallbacks (2026-12-23) - SPEC-0261
+
+`cargo check -p ruscadb --no-default-features` y la matriz de 77 features
+individuales compilan limpias. La decision (H2 del research) fue **fallback
+exacto sin feature** para KNN cuantizado/filtrado, GC MVCC y
+`page_fingerprint`, y gatear solo lo que cambia el tipo de retorno o el
+contrato (`persistent-hnsw`, `prepared`, vistas materializadas, query cache,
+Gorilla). Ver `docs/research/frontier-2026-12-23-feature-matrix-fallbacks.md`
+y `specs/feature_matrix_compilation.md` (3 ACs trazados).
+
+- **Implicaciones**: `geo -> rtree-split`, `sync -> crdt-sync`,
+  `branching -> cow-btree`, `ivf-clustering -> ivf-pq`, `otel-real -> otel`,
+  `prepared -> prepared-real`.
+- **Manifiesto**: `FEATURES` iguala las 77 claves publicas de `[features]`.
+- **Fuera de alcance declarado**: compilar todos los targets de integracion
+  sin features default y suites de red/TLS de `arrow-flight`/`pgwire-tls`/
+  `otel-http` (compilan, pero no entran en T1 por coste).
+
+## 16. xtask calidad, higiene y features (2026-12-23) - SPEC-0262
+
+Cierra las brechas del research
+`docs/research/frontier-2026-12-23-xtask-quality-ratchets.md`:
+
+| Tarea | Comando | Evidencia |
+|---|---|---|
+| Ratchet de complejidad por funcion (FF-06) | `cargo xtask check-complexity [--update]` | `complexity-baseline.txt` (157 funciones 60/10); nueva/crecimiento => rojo |
+| Higiene de produccion | `cargo xtask check-hygiene` | 0 `unwrap`/`expect`/`panic`/`todo`/`dbg` en 222 ficheros de produccion |
+| Manifiesto de features | `cargo xtask check-features` | 77 features, `FEATURES` ↔ `[features]`, `default` e implicaciones |
+| Lints endurecidos (G2) | `[workspace.lints]` | `missing_docs`, `unwrap_used`, `expect_used` = `deny` |
+| Cableado T1/release | `ci.yml`, `release.yml`, docs | tests `test_ac_0262_01..05` + `tests/guardians.rs` |
+
+Fuera de alcance declarado: AST completo en xtask (sin dependencias), refactor
+de las 157 funciones congeladas, deteccion de duplicacion y dependencias no
+usadas (herramientas externas).
+
+## 17. Seguimiento del guardian xtask (2026-12-23) - SPEC-0263
+
+Cierra las brechas viables del research anterior y aplica el primer tramo de
+quema del baseline de complejidad:
+
+| Tarea | Comando / cambio | Evidencia |
+|---|---|---|
+| Bloques duplicados | `cargo xtask check-duplication [--update]` | `duplication-baseline.txt`: 3 pares (80 lineas) en la primera pasada; **0 pares** tras deduplicar `eval.rs`, unificar `topk`-`join` y factorizar wrappers FFI |
+| Heuristico de closures en complejidad | `complexity.rs` | baseline 157 -> **128** funciones (19 entradas: 7 por `\|\|` de closure + 3 por `check_specs`/`check_architecture`/`check_size` + 9 en `xtask` + 4 en `ruscadb`) |
+| Baseline de API publica | `api-baseline.json` + `cargo xtask api-manifest --check api-baseline.json` | cableado en `ci.yml` (job `architecture`), `release.yml`, `AGENTS.md`, `verification.md`, `release-checklist.md` |
+
+Decisiones de no duplicacion: `coverage_gate.py`/`branch_coverage_report.py`
+ya corren en el job `coverage`; `cargo-deny`/`cargo-audit` en `security`; se
+mantienen como estan en lugar de reimplementarlos en xtask. `cargo-machete`/
+`udeps` siguen fuera por requerir herramienta externa/nightly.

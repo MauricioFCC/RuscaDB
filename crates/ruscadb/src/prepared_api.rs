@@ -7,7 +7,9 @@
 //! literales escapados.
 
 use ruscadb_core::RuscaError;
-use ruscadb_query::{ConflictAction, ConflictValue, Expr, Select, Statement, parse_statement};
+use ruscadb_query::{
+    ConflictAction, ConflictValue, Delete, Expr, Insert, Select, Statement, Update, parse_statement,
+};
 
 use crate::database::Database;
 use crate::executor::Row;
@@ -149,64 +151,88 @@ fn reusable_ast(sql: &str) -> Option<Statement> {
 fn bind_statement(statement: &Statement, params: &[ParamValue]) -> Option<Statement> {
     match statement {
         Statement::Select(select) => Some(Statement::Select(bind_select(select, params)?)),
-        Statement::Insert(insert) => {
-            let mut bound = insert.clone();
-            for row in &mut bound.rows {
-                for value in row {
-                    *value = bind_expr(value, params)?;
-                }
-            }
-            if let Some(conflict) = &mut bound.on_conflict
-                && let ConflictAction::DoUpdate(assignments) = &mut conflict.action
-            {
-                for (_, value) in assignments {
-                    if let ConflictValue::Literal(expression) = value {
-                        *expression = bind_expr(expression, params)?;
-                    }
-                }
-            }
-            Some(Statement::Insert(bound))
-        }
-        Statement::Update(update) => {
-            let mut bound = update.clone();
-            for (_, value) in &mut bound.assignments {
-                *value = bind_expr(value, params)?;
-            }
-            if let Some(filter) = &update.filter {
-                bound.filter = Some(bind_expr(filter, params)?);
-            }
-            Some(Statement::Update(bound))
-        }
-        Statement::Delete(delete) => {
-            let mut bound = delete.clone();
-            if let Some(filter) = &delete.filter {
-                bound.filter = Some(bind_expr(filter, params)?);
-            }
-            Some(Statement::Delete(bound))
-        }
-        Statement::SetOp {
-            left,
-            op,
-            right,
-            all,
-        } => Some(Statement::SetOp {
-            left: Box::new(bind_statement(left, params)?),
-            op: *op,
-            right: Box::new(bind_statement(right, params)?),
-            all: *all,
-        }),
-        Statement::With { ctes, body } => {
-            let mut bound = ctes.clone();
-            for cte in &mut bound {
-                *cte.query = bind_statement(&cte.query, params)?;
-            }
-            Some(Statement::With {
-                ctes: bound,
-                body: Box::new(bind_statement(body, params)?),
-            })
-        }
+        Statement::Insert(insert) => bind_insert(insert, params),
+        Statement::Update(update) => bind_update(update, params),
+        Statement::Delete(delete) => bind_delete(delete, params),
+        Statement::SetOp { .. } => bind_set_op(statement, params),
+        Statement::With { .. } => bind_with(statement, params),
         _ => None,
     }
+}
+
+/// Binds `INSERT` (filas y `ON CONFLICT DO UPDATE`).
+fn bind_insert(insert: &Insert, params: &[ParamValue]) -> Option<Statement> {
+    let mut bound = insert.clone();
+    for row in &mut bound.rows {
+        for value in row {
+            *value = bind_expr(value, params)?;
+        }
+    }
+    if let Some(conflict) = &mut bound.on_conflict
+        && let ConflictAction::DoUpdate(assignments) = &mut conflict.action
+    {
+        for (_, value) in assignments {
+            if let ConflictValue::Literal(expression) = value {
+                *expression = bind_expr(expression, params)?;
+            }
+        }
+    }
+    Some(Statement::Insert(bound))
+}
+
+/// Binds `UPDATE` (asignaciones y filtro).
+fn bind_update(update: &Update, params: &[ParamValue]) -> Option<Statement> {
+    let mut bound = update.clone();
+    for (_, value) in &mut bound.assignments {
+        *value = bind_expr(value, params)?;
+    }
+    if let Some(filter) = &update.filter {
+        bound.filter = Some(bind_expr(filter, params)?);
+    }
+    Some(Statement::Update(bound))
+}
+
+/// Binds `DELETE` (filtro).
+fn bind_delete(delete: &Delete, params: &[ParamValue]) -> Option<Statement> {
+    let mut bound = delete.clone();
+    if let Some(filter) = &delete.filter {
+        bound.filter = Some(bind_expr(filter, params)?);
+    }
+    Some(Statement::Delete(bound))
+}
+
+/// Binds un `Statement::SetOp` recursivamente.
+fn bind_set_op(statement: &Statement, params: &[ParamValue]) -> Option<Statement> {
+    let Statement::SetOp {
+        left,
+        op,
+        right,
+        all,
+    } = statement
+    else {
+        return None;
+    };
+    Some(Statement::SetOp {
+        left: Box::new(bind_statement(left, params)?),
+        op: *op,
+        right: Box::new(bind_statement(right, params)?),
+        all: *all,
+    })
+}
+
+/// Binds un `Statement::With` (CTEs y cuerpo) recursivamente.
+fn bind_with(statement: &Statement, params: &[ParamValue]) -> Option<Statement> {
+    let Statement::With { ctes, body } = statement else {
+        return None;
+    };
+    let mut bound = ctes.clone();
+    for cte in &mut bound {
+        *cte.query = bind_statement(&cte.query, params)?;
+    }
+    Some(Statement::With {
+        ctes: bound,
+        body: Box::new(bind_statement(body, params)?),
+    })
 }
 
 /// Sustituye parámetros en un `SELECT` completo (incluidas subconsultas).
@@ -218,6 +244,12 @@ fn bind_select(select: &Select, params: &[ParamValue]) -> Option<Select> {
     if let Some(derived) = &select.from_derived {
         bound.from_derived = Some(Box::new(bind_select(derived, params)?));
     }
+    bind_select_clauses(&mut bound, params)?;
+    Some(bound)
+}
+
+/// Binds proyecciones, HAVING y agregados de un `SELECT`.
+fn bind_select_clauses(bound: &mut Select, params: &[ParamValue]) -> Option<()> {
     for expression in &mut bound.expressions {
         expression.expr = bind_expr(&expression.expr, params)?;
     }
@@ -229,7 +261,7 @@ fn bind_select(select: &Select, params: &[ParamValue]) -> Option<Select> {
             aggregate.expr = Some(bind_expr(expression, params)?);
         }
     }
-    Some(bound)
+    Some(())
 }
 
 /// Reescribe `?` como `$1..$n` fuera de cadenas y comentarios.
@@ -295,30 +327,21 @@ fn normalize_question_marks(sql: &str) -> Option<String> {
 
 /// Sustituye marcadores `$n` de una expresión (sin subconsultas).
 fn bind_expr(expr: &Expr, params: &[ParamValue]) -> Option<Expr> {
+    if is_structured_expr(expr) {
+        return bind_structured_expr(expr, params);
+    }
+    if let Expr::Case {
+        operand,
+        branches,
+        otherwise,
+    } = expr
+    {
+        return bind_case(operand, branches, otherwise, params);
+    }
     let bound = match expr {
         Expr::Column(name) => match placeholder_index(name) {
             Some(index) => param_expr(params, index)?,
             None => expr.clone(),
-        },
-        Expr::Case {
-            operand,
-            branches,
-            otherwise,
-        } => Expr::Case {
-            operand: match operand {
-                Some(value) => Some(Box::new(bind_expr(value, params)?)),
-                None => None,
-            },
-            branches: branches
-                .iter()
-                .map(|(condition, result)| {
-                    Some((bind_expr(condition, params)?, bind_expr(result, params)?))
-                })
-                .collect::<Option<Vec<_>>>()?,
-            otherwise: match otherwise {
-                Some(value) => Some(Box::new(bind_expr(value, params)?)),
-                None => None,
-            },
         },
         Expr::Compare { left, op, right } => Expr::Compare {
             left: Box::new(bind_expr(left, params)?),
@@ -382,20 +405,6 @@ fn bind_expr(expr: &Expr, params: &[ParamValue]) -> Option<Expr> {
             Box::new(bind_expr(left, params)?),
             Box::new(bind_expr(right, params)?),
         ),
-        Expr::InSubquery {
-            expr,
-            query,
-            negated,
-        } => Expr::InSubquery {
-            expr: Box::new(bind_expr(expr, params)?),
-            query: Box::new(bind_select(query, params)?),
-            negated: *negated,
-        },
-        Expr::ScalarSubquery(query) => Expr::ScalarSubquery(Box::new(bind_select(query, params)?)),
-        Expr::Exists { query, negated } => Expr::Exists {
-            query: Box::new(bind_select(query, params)?),
-            negated: *negated,
-        },
         Expr::Int(_)
         | Expr::Float(_)
         | Expr::Text(_)
@@ -404,8 +413,80 @@ fn bind_expr(expr: &Expr, params: &[ParamValue]) -> Option<Expr> {
         | Expr::Match { .. }
         | Expr::DocExtract { .. }
         | Expr::DocContains { .. } => expr.clone(),
+        _ => return None,
     };
     Some(bound)
+}
+
+/// `true` si la expresión requiere binding recursivo con subconsultas/listas.
+fn is_structured_expr(expr: &Expr) -> bool {
+    matches!(
+        expr,
+        Expr::Cast { .. }
+            | Expr::Concat(_)
+            | Expr::InSubquery { .. }
+            | Expr::ScalarSubquery(_)
+            | Expr::Exists { .. }
+    )
+}
+
+/// Binds `CAST`, `CONCAT` y subconsultas (`IN`/escalar/`EXISTS`).
+fn bind_structured_expr(expr: &Expr, params: &[ParamValue]) -> Option<Expr> {
+    match expr {
+        Expr::Cast { expr, target } => Some(Expr::Cast {
+            expr: Box::new(bind_expr(expr, params)?),
+            target: *target,
+        }),
+        Expr::Concat(items) => Some(Expr::Concat(bind_expr_list(items, params)?)),
+        Expr::InSubquery {
+            expr,
+            query,
+            negated,
+        } => Some(Expr::InSubquery {
+            expr: Box::new(bind_expr(expr, params)?),
+            query: Box::new(bind_select(query, params)?),
+            negated: *negated,
+        }),
+        Expr::ScalarSubquery(query) => {
+            Some(Expr::ScalarSubquery(Box::new(bind_select(query, params)?)))
+        }
+        Expr::Exists { query, negated } => Some(Expr::Exists {
+            query: Box::new(bind_select(query, params)?),
+            negated: *negated,
+        }),
+        _ => None,
+    }
+}
+
+/// Binds `CASE operand WHEN .. THEN .. ELSE .. END`.
+fn bind_case(
+    operand: &Option<Box<Expr>>,
+    branches: &[(Expr, Expr)],
+    otherwise: &Option<Box<Expr>>,
+    params: &[ParamValue],
+) -> Option<Expr> {
+    let operand = match operand {
+        Some(value) => Some(Box::new(bind_expr(value, params)?)),
+        None => None,
+    };
+    let mut bound_branches = Vec::with_capacity(branches.len());
+    for (condition, result) in branches {
+        bound_branches.push((bind_expr(condition, params)?, bind_expr(result, params)?));
+    }
+    let otherwise = match otherwise {
+        Some(value) => Some(Box::new(bind_expr(value, params)?)),
+        None => None,
+    };
+    Some(Expr::Case {
+        operand,
+        branches: bound_branches,
+        otherwise,
+    })
+}
+
+/// Binds una lista de expresiones (`CONCAT(...)`).
+fn bind_expr_list(items: &[Expr], params: &[ParamValue]) -> Option<Vec<Expr>> {
+    items.iter().map(|item| bind_expr(item, params)).collect()
 }
 
 /// Índice 0-based de un marcador `$n` (1-based en SQL).

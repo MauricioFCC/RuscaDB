@@ -9,14 +9,109 @@ proyecto se adhiere a [Semantic Versioning](https://semver.org/lang/es/).
 
 ### Changed
 
-- **SPEC-0223 (2026-12-03)**: `FuzzyScorer` reutiliza
+- **SPEC-0264 (2026-12-03)**: `FuzzyScorer` reutiliza
   `FuzzyMatcher::levenshtein` (se elimina la copia privada de la distancia) y
   normaliza la similitud por **caracteres** en vez de bytes UTF-8. En texto no
   ASCII la similitud deja de quedar inflada (`café` vs `cafe` pasa de 0.80 a
-  0.75) y queda siempre en `[0, 1]`. Tests `test_ac_0223_*`; research en
+  0.75) y queda siempre en `[0, 1]`. Tests `test_ac_0264_*`; research en
   `docs/research/frontier-2026-12-03-fts-scoring-dedupe.md`.
 
+### Fixed
+
+- **SPEC-0261 (2026-12-23)**: matriz de compilacion de features de `ruscadb`.
+  - `cargo check -p ruscadb --no-default-features` y la matriz de 77 features
+    individuales compilan sin errores ni warnings.
+  - Implicaciones corregidas en `Cargo.toml` (`geo` -> `rtree-split`,
+    `sync` -> `crdt-sync`, `branching` -> `cow-btree`, `ivf-clustering` ->
+    `ivf-pq`, `otel-real` -> `otel`, `prepared` -> `prepared-real`).
+  - `FEATURES` completa las 6 features publicas ausentes (`arrow-flight`,
+    `metrics-http`, `metrics-http-tls`, `otel-http`, `pgwire-tcp`,
+    `pgwire-tls`) y `test_ac_0187_03_features_manifest` valida ambas
+    direcciones.
+  - Fallbacks exactos sin feature para KNN cuantizado (`quantized_exact`),
+    KNN filtrado (FVS), GC MVCC (`deleted_tx < watermark`) y
+    `page_fingerprint` (`crc32c`); API `persistent-hnsw`/`prepared`/vistas/
+    query cache gateada correctamente.
+  - `tests/feature_matrix.rs` con 3 ACs; research en
+    `docs/research/frontier-2026-12-23-feature-matrix-fallbacks.md`.
+
 ### Added
+
+- **SPEC-0263 (2026-12-23)**: seguimiento del guardian `xtask`.
+  - `cargo xtask check-duplication [--update]`: bloques duplicados de >=12
+    lineas normalizadas por par de ficheros; baseline `duplication-baseline.txt`
+    (0 pares: la pasada de burn-down extrajo helpers en `eval.rs`, unifico
+    `topk`-`join` y factorizo wrappers FFI) solo baja e ignora
+    tests/strings/comments.
+  - `check-complexity` distingue `||` de OR logico frente a closure vacia;
+    baseline rebajado de 157 a **128** funciones (19 entradas: 7 por el
+    heuristico, 3 por `check_specs`/`check_architecture`/`check_size` y 9 por
+    `bench`/`guards`/`how`/`red`/`main`/`api_manifest` + 4 en `ruscadb`
+    (`is_simple_select`, `extract_points`, `execute_insert`,
+    `parse_window_spec`)).
+  - `api-baseline.json` (1941 lineas, 45 KB) y
+    `cargo xtask api-manifest --check api-baseline.json` cableado en el job
+    `architecture`, release gate, `AGENTS.md`, `verification.md` y
+    `release-checklist.md`.
+  - Evidencia de suite completa y `cargo mutants` acotado a `xtask` en
+    `docs/verification.md`; spec `specs/xtask_guardian_followups.md` (3 ACs).
+- **SPEC-0262 (2026-12-23)**: `xtask` como guardian de calidad y trinquete.
+  - `cargo xtask check-complexity [--update]`: mide lineas y complejidad
+    ciclomatica simple por funcion de produccion, umbrales `[complexity]` de
+    `architecture.toml` (60/10) y `complexity-baseline.txt` (solo baja; 157
+    funciones congeladas, 0 nuevas).
+  - `cargo xtask check-hygiene`: prohibe `unwrap`/`expect`/`panic!`/`todo!`/
+    `unimplemented!`/`dbg!` en produccion (ignora `#[cfg(test)]` y ficheros de
+    test); se corrige el unico hit real en `ruscadb-ffi`.
+  - `cargo xtask check-features`: valida `FEATURES` (77) contra `[features]`,
+    sin duplicados y con `default`/implicaciones existentes.
+  - Lints de workspace a `deny` (`missing_docs`, `unwrap_used`, `expect_used`)
+    y cableado en `ci.yml` (job `architecture`), `release.yml`, `AGENTS.md`,
+    `docs/verification.md` y `docs/release-checklist.md`.
+  - `crates/xtask/src/source.rs` (saneado de comentarios/strings/`cfg(test)`),
+    `crates/xtask/tests/guardians.rs` y ACs `test_ac_0262_01..05`. Research:
+    `docs/research/frontier-2026-12-23-xtask-quality-ratchets.md`.
+- **SPEC-0253..0260 (2026-12-22)**: 8 specs nuevas implementadas y trazadas
+  (23 ACs, 258 specs / 878 ACs):
+  - SPEC-0253 `columnar_export`: `Database::export_arrow_ipc` (stream Arrow IPC
+    determinista por lotes de 1024, NULL y tipos preservados).
+  - SPEC-0254 `columnar_projection`: `ArrowColumnarTable::project`/`filter` no
+    destructivos con `ColumnNotFound` tipado y soporte `Boolean`.
+  - SPEC-0255 `mcp_write_guard`: RBAC centralizado en write tools MCP, rechazo
+    estable `-32000` sin filtrar detalles y `read_only` en `tools/list`.
+  - SPEC-0256 `otel_traces`: `SpanCollector` acotado opt-in, spans de
+    `open/insert/query/update/delete/close`, export OTLP/JSON y `SloGate` p99/error rate.
+  - SPEC-0257 `public_api_manifest`: `cargo xtask api-manifest [--json] [--check]`
+    determinista con features, simbolos ordenados y gate de compatibilidad.
+  - SPEC-0258 `rbac_audit_chain`: audit JSONL con `prev_hash`/`hash` SHA-256 y
+    `verify_audit_chain`, denegaciones RBAC auditadas e instancias aisladas.
+  - SPEC-0259 `store_sync`: `export_sync_delta`/`apply_sync_delta` LWW
+    `(counter, actor)` con reloj vectorial monotono, tombstones e idempotencia.
+  - SPEC-0260 `ts_materialized`: agregados OHLCV persistidos en sidecar
+    versionado `<data>.ts_ohlcv.json`, retencion/downsampling opt-in y reopen.
+- **Auditoría de paridad (2026-12-16)**: 24 specs `proposed` (SPEC-0229 ..
+  SPEC-0252, 84 ACs planificados) que cubren los huecos reales de la auditoría
+  M1–M22 deduplicados contra lo ya implementado; análisis en
+  `docs/research/frontier-2026-12-16-audit-paridad.md`. `xtask trace`/`audit`
+  exigen tests existentes solo a specs `implemented` (las `proposed` declaran
+  tests planificados y no rompen T1); test de regresión en
+  `crates/xtask/src/trace.rs`.
+- **SPEC-0228 (2026-12-15)**: `Database::checkpoint()` público en modo claro:
+  sincroniza `.data`, persiste el manifiesto (`epoch`/`checkpoint_lsn`) y
+  compacta el `.wal` a un único marcador `Checkpoint` con LSN monotónico y
+  orden crash-safe (invalida el primer frame antes de truncar). Rechaza con
+  error tipado transacción activa (`ActiveTransaction`), cifrado
+  (`Unsupported`) y solo lectura (`ReadOnly`). Renumerada de SPEC-0224 por
+  colisión con `pgwire_auth_tls`. Tests `test_ac_0228_*` en
+  `crates/ruscadb/tests/wal.rs` y unitarios en `ruscadb-wal/src/compact.rs`.
+- **SPEC-0227 (2026-12-09)**: `cargo xtask how [crate]` genera el mapa de
+  arquitectura para agentes desde `architecture.toml` (crates y aristas), las
+  specs de frontera, `size-baseline.txt` y `unsafe-allowlist.toml`. Salida
+  determinista y de solo lectura (resumen, depende de, consumido por, specs,
+  donde vive, gotchas); crate desconocida sale con codigo 2. Extraccion previa
+  de `graph.rs` y `trace.rs` para no crecer los ficheros congelados. Tests
+  `test_ac_0227_*`; research en
+  `docs/research/frontier-2026-12-09-poteto-methods.md`.
 
 - **SPEC-0214 (2026-12-02)**: `cargo xtask check-size` congela el tamaño de los
   `.rs` de `crates/*/src` sobre el umbral de `architecture.toml` (800 líneas).
@@ -53,6 +148,28 @@ proyecto se adhiere a [Semantic Versioning](https://semver.org/lang/es/).
 
 ### Added
 
+- **Ciclo 44 (2026-12-02)**: follow-ups viables implementados: cursores fase 2
+  (SPEC-0222, `heap_for_each_from` + RowLocator), spill RIGHT/FULL (SPEC-0223),
+  pgwire auth/TLS (SPEC-0224), CAST/CONCAT (SPEC-0225) y ORDER BY top-k en
+  streaming (SPEC-0226). 14 ACs nuevos; suite 241/1358.
+- **Ciclo 43 (2026-12-02)**: research SOTA
+  (`docs/research/frontier-2026-12-02-heavy-gaps.md`) y specs amplias para los
+  gaps pesados: WASM prepared (SPEC-0215), HNSW paralelo/NN-descent
+  (SPEC-0216), cursores reanudables (SPEC-0217), spill de hash join (SPEC-0218),
+  Arrow Flight (SPEC-0219), adapters externos (SPEC-0220) y auditoria PQC
+  (SPEC-0221). **Cursores reanudables (SPEC-0217) implementados**:
+  `Database::cursor` + `ResultCursor::fetch(n)` con snapshot MVCC,
+  `LIMIT`/`OFFSET`/`max_result_rows` y sin materializar el resultado (3 tests
+  de aceptacion verdes). **HNSW bulk (SPEC-0216) implementado**:
+  `insert_batch_parallel` con NN-Descent determinista por hilos, capa 0
+  simetrizada, capas superiores y fallback secuencial; recall@10 0.998 vs
+  0.993 y 4 ACs verdes (objetivo de speedup 2x queda para bench release). **WASM prepared (SPEC-0215) implementado** en host, `wasm32-wasip1` y
+  navegador puro: `WasmSession` envuelve el `Database` real (WAL/MVCC/prepared),
+  LRU acotada, `skip_lock`/fsync sin `try_clone`; reactor WASI
+  (`ruscadb-wasm-wasi`) + shim `@bjorn3/browser_wasi_shim` + VFS IndexedDB en
+  `bindings/browser` con demo, shim vendorizado y tests de recarga; demo validada
+  en Chromium real (SELECT preparado persiste tras reload). Las otras 4 specs quedan
+  `proposed/stub` con ACs y stubs `#[ignore]`.
 - **Ciclo 42 (2026-12-02)**: AST completo en prepared para `SELECT` con
   joins/agregados/ventanas/set-ops/CTE/derivadas/subconsultas, DML y
   `ON CONFLICT` con `$n`/`?`; solo cae a texto si el parser no produce sentencia
@@ -676,6 +793,17 @@ proyecto se adhiere a [Semantic Versioning](https://semver.org/lang/es/).
 
 - Sin correcciones publicadas todavía.
 
+## [0.1.1] - 2026-12-16
+
+### Added
+
+- 24 specs de paridad SPEC-0229..0252 (84 ACs): checkpoint cifrado, spill,
+  writers concurrentes, WAL compartido, distribucion/release, benchmarks
+  macro, persistencia incremental de indices, executor vectorizado
+  (`ruscadb-exec`), completitud SQL, async I/O, DiskANN/IVF-HNSW, runtime IA,
+  HTAP columnar, OTLP, CDC/replica, IVM/LIVE SELECT, DST, GQL/WCOJ, bindings,
+  docs EN, gobernanza, cadena de suministro, KMS cloud y ATTACH/branching.
+- `Database::checkpoint()` (SPEC-0228) y `cargo xtask how` (SPEC-0227).
 ## [0.1.0] - no publicado
 
 Primera línea base del workspace. **Aún no publicada**: los crates internos

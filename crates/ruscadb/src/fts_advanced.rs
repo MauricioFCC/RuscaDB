@@ -119,8 +119,8 @@ mod tests {
         assert!((FuzzyMatcher::similarity("hello", "hello") - 1.0).abs() < 1e-9);
     }
 
-    #[test] // @spec AC-0223-05
-    fn test_ac_0223_05_similarity_por_caracteres() {
+    #[test] // @spec AC-0264-05
+    fn test_ac_0264_05_similarity_por_caracteres() {
         // "café" son 4 caracteres (5 bytes); distancia 1 => 1 - 1/4 = 0.75.
         let value = FuzzyMatcher::similarity("café", "cafe");
         assert!((value - 0.75).abs() < 1e-12, "similitud = {value}");

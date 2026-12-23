@@ -1,0 +1,16 @@
+[package]
+name = "ruscadb-exec"
+description = "Executor vectorizado por lotes de RuscaDB (SPEC-0236)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+ruscadb-core = { path = "../ruscadb-core" }

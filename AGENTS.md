@@ -21,7 +21,7 @@ testing** (`specs/<feature>.md` antes del código).
 - `crates/ruscadb-mcp/` — servidor MCP por stdio (tools/resources + `session/auth`).
 - `crates/ruscadb/` — **fachada / composition root** (cablea todo, `Database`) + `examples/` ejecutables (SPEC-0087).
 - `crates/ruscadb-ffi|py|node|wasm/` — bindings (C-ABI + wrappers). `crates/ruscadb-testkit/` — utilidades de test.
-- `crates/xtask/` — `cargo xtask trace` / `contract`.
+- `crates/xtask/` — `cargo xtask trace` / `contract` / `how` (mapa de arquitectura).
 - `specs/` — specs SDD. `scripts/` — guards y utilidades.
 
 ## Reglas de arquitectura (hexagonal)
@@ -33,6 +33,14 @@ testing** (`specs/<feature>.md` antes del código).
   congelan en `size-baseline.txt`; `--update` solo baja).
 - `unsafe` solo en `ruscadb-ffi` (presupuesto en `unsafe-allowlist.toml`); todo
   bloque con `// SAFETY:`. `cargo xtask check-unsafe`.
+- Ratchet de complejidad por función (FF-06): `cargo xtask check-complexity`
+  (`complexity-baseline.txt`, `[complexity]` en `architecture.toml`; solo baja).
+- Higiene de producción: `cargo xtask check-hygiene` (sin `unwrap`/`expect`/
+  `panic!`/`todo!`/`unimplemented!`/`dbg!` fuera de `#[cfg(test)]`).
+- Manifiesto de features: `cargo xtask check-features` (`FEATURES` ↔ `[features]`).
+- Duplicación por bloques: `cargo xtask check-duplication`
+  (`duplication-baseline.txt`, ventana de 12 líneas; solo baja).
+- Compatibilidad de API pública: `cargo xtask api-manifest --check api-baseline.json`.
 
 ## Gate T1 (antes de commit)
 
@@ -44,6 +52,11 @@ cargo doc --workspace --no-deps --all-features   # RUSTDOCFLAGS=-D warnings
 cargo xtask check-architecture
 cargo xtask check-size
 cargo xtask check-unsafe
+cargo xtask check-complexity
+cargo xtask check-hygiene
+cargo xtask check-duplication
+cargo xtask check-features
+cargo xtask api-manifest --check api-baseline.json
 python scripts/check_ci_config.py
 python scripts/check_disk.py --min-free-gb 10
 python scripts/check_docs.py

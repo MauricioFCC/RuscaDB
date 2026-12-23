@@ -1,5 +1,6 @@
 //! Cache exacto de resultados cableado al executor (SPEC-0159).
 
+#![cfg(feature = "query-cache")]
 #![allow(missing_docs)]
 #![allow(clippy::expect_used)]
 

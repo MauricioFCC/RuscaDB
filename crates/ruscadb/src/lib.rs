@@ -17,6 +17,7 @@ mod cache;
 mod catalog;
 mod conformance;
 pub mod contract;
+mod cursor;
 mod database;
 mod delete;
 mod dml;
@@ -26,6 +27,8 @@ mod edge_meta;
 mod encryption;
 mod executor;
 pub mod features;
+#[cfg(feature = "arrow-flight")]
+mod flight;
 mod gates;
 mod gc;
 mod hardening;
@@ -36,10 +39,13 @@ mod indexes;
 mod join;
 mod lock;
 mod metrics;
+mod otel_traces;
 mod row_update;
 mod stats;
+mod store_sync;
 mod table_api;
 mod ts_api;
+mod ts_materialized;
 
 #[cfg(feature = "acorn")]
 mod acorn;
@@ -109,6 +115,8 @@ mod observability;
 mod onnx;
 #[cfg(feature = "otel")]
 mod otel;
+#[cfg(feature = "otel-http")]
+mod otel_http;
 #[cfg(feature = "otel-real")]
 mod otel_real;
 #[cfg(feature = "page-checksums")]
@@ -117,6 +125,8 @@ mod page_checksums;
 mod persistent_hnsw;
 #[cfg(feature = "pgwire")]
 mod pgwire;
+#[cfg(feature = "pgwire-tcp")]
+mod pgwire_tcp;
 #[cfg(feature = "cost-planner")]
 mod planner_cost;
 #[cfg(feature = "post-quantum")]
@@ -239,7 +249,7 @@ pub use ivf_pq::IvfPqIndex;
 #[cfg(feature = "join-reorder")]
 pub use join_reorder::JoinReorderer;
 #[cfg(feature = "kms")]
-pub use kms::KmsProvider;
+pub use kms::{KeyProvider, KmsProvider, MissingKeyProvider};
 #[cfg(feature = "lance-format")]
 pub use lance_format::LanceTable;
 #[cfg(feature = "learned-index")]
@@ -260,6 +270,8 @@ pub use observability::{MetricsAuth, MetricsServer};
 pub use onnx::{Mlp, OnnxModel};
 #[cfg(feature = "otel")]
 pub use otel::{OtelExporter, Span};
+#[cfg(feature = "otel-http")]
+pub use otel_http::OtlpHttpExporter;
 #[cfg(feature = "otel-real")]
 pub use otel_real::OtelRealExporter;
 #[cfg(feature = "page-checksums")]
@@ -270,6 +282,8 @@ pub use persistent_hnsw::{HnswNode, PersistentHnsw};
 pub use pgwire::PgWireServer as PgWireRealServer;
 #[cfg(feature = "pgwire")]
 pub use pgwire::{BackendMessage, FrontendMessage, PgWireServer};
+#[cfg(feature = "pgwire-tcp")]
+pub use pgwire_tcp::{PgWireAuth, PgWireTcpServer};
 #[cfg(feature = "cost-planner")]
 pub use planner_cost::CostEstimator;
 #[cfg(feature = "post-quantum")]
@@ -282,8 +296,8 @@ pub use post_quantum::{
 #[cfg(feature = "prepared-real")]
 pub use prepared::PreparedStatement;
 #[cfg(feature = "prepared-real")]
-#[cfg(feature = "prepared-real")]
 pub use prepared_api::PreparedHandle;
+#[cfg(feature = "prepared-real")]
 pub use prepared_real::{BindError, ParamType, ParamValue, PrepareError, PreparedStmtReal};
 #[cfg(feature = "query-cache")]
 pub use query_cache::QueryCache;
@@ -339,20 +353,31 @@ pub use vle::{VleDatabase, VleRecord};
 #[cfg(feature = "zstd-real")]
 pub use zstd_real::ZstdReal;
 
-pub use auth::{AuditEntry, Role};
+pub use auth::{AuditEntry, AuditVerification, Role, verify_audit_chain};
 pub use blob_pipeline::{BlobJobResult, PipelineStatus};
 pub use builder::DatabaseBuilder;
 pub use cache::{CacheMetrics, CostReport};
 pub use doctor::DoctorReport;
 pub use features::FEATURES;
 pub use metrics::Metrics;
+pub use otel_traces::{
+    CollectedSpan, SloGate, SloVerdict, SpanCollector, SpanGuard, SpanHandle, new_span_handle,
+};
+pub use store_sync::{SyncDelta, SyncEntry, SyncReport, SyncVersion};
+pub use ts_materialized::{
+    OhlcvAggregate, OhlcvBucket, OhlcvCompactionReport, OhlcvPoint, OhlcvRetention,
+};
 
 pub use catalog::{Catalog, ColumnDef, ColumnType, IndexDef, TableDef};
 pub use conformance::{canonical_number, canonical_rows, compare, scalar_json};
+pub use cursor::ResultCursor;
+pub use database::wal_checkpoint::CheckpointReport;
 pub use database::{Database, DbConfig};
 pub use edge_meta::{EDGE_META_TABLE, EdgeMeta, MAX_PAYLOAD_BYTES};
 pub use encryption::EncryptionConfig;
 pub use executor::{Plan, Row};
+#[cfg(feature = "arrow-flight")]
+pub use flight::{FlightConfig, FlightServer, rows_to_batch};
 pub use gates::IngestionPolicy;
 pub use hardening::{IntegrityReport, ShadowDivergence, ShadowReport};
 pub use hybrid::{HybridHit, HybridStage, HybridWeights};
@@ -482,3 +507,26 @@ mod tests {
         database.write_page(&page_copy).expect("write");
     }
 }
+
+pub mod ai_runtime;
+pub mod async_io_native;
+pub mod attach_branching;
+pub mod bindings_ecosystem;
+pub mod cdc_replica;
+pub mod concurrent_facade;
+pub mod disk_ann;
+pub mod docs_governance;
+pub mod dst;
+pub mod encrypted_checkpoint;
+pub mod gql_match;
+pub mod htap_storage;
+pub mod incremental_view_live;
+pub mod index_persistence;
+pub mod kms_cloud;
+pub mod macro_bench;
+pub mod otlp_full;
+pub mod release_distribution;
+pub mod shared_wal;
+pub mod spill;
+pub mod sql_completeness;
+pub mod supply_chain;

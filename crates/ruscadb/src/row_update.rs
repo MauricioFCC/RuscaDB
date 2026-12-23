@@ -52,6 +52,7 @@ impl Database {
         scalars: ScalarMap,
     ) -> Result<bool, RuscaError> {
         self.ensure_writable("update")?;
+        let _span = self.span_guard("update", &[("operation", "update"), ("table", table)]);
         // RBAC (SPEC-0066/0070): actualizar datos exige rol Write o superior.
         self.require_write("update")?;
         self.mark_mutated();
