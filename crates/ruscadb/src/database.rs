@@ -201,10 +201,16 @@ pub struct Database {
     pub(crate) audit_last_nanos: u64,
     /// Ruta del audit persistido `<data>.audit.jsonl` (SPEC-0073).
     pub(crate) audit_path: PathBuf,
+    /// Ultimo hash de la cadena de audit persistida (SPEC-0258); vacio = genesis.
+    pub(crate) audit_chain_hash: String,
     /// Ruta del caché semántico persistido `<data>.cache.json` (SPEC-0093).
     pub(crate) cache_path: PathBuf,
     /// Pipeline de blobs (SPEC-0067): cola FIFO de análisis.
     pub(crate) blob_pipeline: BlobPipeline,
+    /// Buffer de spans OTLP opcional (SPEC-0256): OFF por defecto.
+    pub(crate) span_collector: Option<crate::otel_traces::SpanHandle>,
+    /// Agregados OHLCV continuos persistidos en `<data>.ts_ohlcv.json` (SPEC-0260).
+    pub(crate) ts_aggregates: BTreeMap<String, crate::ts_materialized::OhlcvAggregate>,
     /// Guard RAII del lock cross-proceso `<data>.lock` (SPEC-0076).
     ///
     /// Mantiene el lock exclusivo no-bloqueante mientras la `Database` viva; al
@@ -373,14 +379,18 @@ impl Database {
             audit_epoch: std::time::Instant::now(),
             audit_last_nanos: 0,
             audit_path: config.data_path.with_extension("audit.jsonl"),
+            audit_chain_hash: String::new(),
             cache_path: config.data_path.with_extension("cache.json"),
             blob_pipeline: BlobPipeline::default(),
+            span_collector: None,
+            ts_aggregates: BTreeMap::new(),
             _lock: lock,
             read_only,
         };
         database.restore_registry()?;
         database.restore_views();
         database.restore_audit()?;
+        database.restore_ts_aggregates();
         // SPEC-0106: en cifrado no se precarga el pool (recuperación perezosa,
         // patrón wal-index de SQLite): solo se construye el overlay que apunta
         // al commit record de cada página. En claro se sigue aplicando el
@@ -547,6 +557,7 @@ impl Database {
     /// Errors:
     ///     [`RuscaError::Io`] si falla el cierre.
     pub fn close(mut self) -> Result<(), RuscaError> {
+        let _span = self.span_guard("close", &[("operation", "close")]);
         self.commit()?;
         self.file.flush()?;
         // Persiste el caché semántico (SPEC-0093) tras el cierre limpio: la

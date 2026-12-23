@@ -15,7 +15,7 @@
 
 use std::path::PathBuf;
 
-use ruscadb::{ColumnDef, ColumnType, Database, DbConfig, ScalarMap, ScalarValue};
+use ruscadb::{ColumnDef, ColumnType, Database, DbConfig, RecordId, Role, ScalarMap, ScalarValue};
 use ruscadb_mcp::McpServer;
 use serde_json::Value;
 
@@ -229,5 +229,128 @@ fn test_ac_0070_05_notification_gets_no_response() {
     assert_eq!(
         raw, "",
         "JSON-RPC 2.0 prohíbe responder a una notificación (request sin id)"
+    );
+}
+
+/// Cuenta las filas de `items` vía tool `query`.
+fn count_items(server: &mut McpServer) -> usize {
+    let select = r#"{"jsonrpc":"2.0","id":900,"method":"tools/call","params":{"name":"query","arguments":{"sql":"SELECT * FROM items"}}}"#;
+    let response = call(server, select);
+    response["result"]["rows"]
+        .as_array()
+        .expect("result.rows debe ser array")
+        .len()
+}
+
+/// AC-0255-01: rol Read en modo read_write deniega insert/update/delete.
+#[test]
+// @spec AC-0255-01
+fn test_ac_0255_01_read_role_denies_all_writes() {
+    let (_guard, mut database) = open_test_db("ac0255_01");
+    create_items(&mut database, "items");
+    database.set_role(Role::Read).expect("rol Read");
+    let mut server = McpServer::read_write(database).expect("servidor");
+    authenticate(&mut server);
+    let missing = format!("{}", RecordId::new());
+    let messages = [
+        r#"{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"insert","arguments":{"table":"items","values":{"id":1,"name":"x"}}}}"#.to_string(),
+        format!(
+            r#"{{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{{"name":"update","arguments":{{"table":"items","id":"{missing}","values":{{"name":"x"}}}}}}}}"#
+        ),
+        format!(
+            r#"{{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{{"name":"delete","arguments":{{"table":"items","id":"{missing}"}}}}}}"#
+        ),
+    ];
+    for message in &messages {
+        let response = call(&mut server, message);
+        assert_eq!(
+            response["error"]["code"].as_i64(),
+            Some(ERR_SERVER),
+            "debe denegar con codigo estable: {response}"
+        );
+        let message = response["error"]["message"]
+            .as_str()
+            .expect("mensaje")
+            .to_lowercase();
+        assert!(message.contains("permiso denegado"), "{message}");
+        assert!(
+            !message.contains("fallo"),
+            "sin detalles internos: {message}"
+        );
+    }
+    assert_eq!(
+        count_items(&mut server),
+        0,
+        "las escrituras denegadas no mutan"
+    );
+}
+
+/// AC-0255-02: update/delete sobre RecordId inexistente devuelve false.
+#[test]
+// @spec AC-0255-02
+fn test_ac_0255_02_nonexistent_id_returns_false() {
+    for (tag, role) in [("write", Role::Write), ("admin", Role::Admin)] {
+        let (_guard, mut database) = open_test_db(&format!("ac0255_02_{tag}"));
+        create_items(&mut database, "items");
+        database.set_role(role).expect("set_role");
+        let mut server = McpServer::read_write(database).expect("servidor");
+        authenticate(&mut server);
+        let missing = format!("{}", RecordId::new());
+        let update = format!(
+            r#"{{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{{"name":"update","arguments":{{"table":"items","id":"{missing}","values":{{"name":"nuevo"}}}}}}}}"#
+        );
+        let response = call(&mut server, &update);
+        assert_eq!(
+            response["result"]["updated"].as_bool(),
+            Some(false),
+            "update inexistente debe ser false sin error: {response}"
+        );
+        let delete = format!(
+            r#"{{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{{"name":"delete","arguments":{{"table":"items","id":"{missing}"}}}}}}"#
+        );
+        let response = call(&mut server, &delete);
+        assert_eq!(
+            response["result"]["deleted"].as_bool(),
+            Some(false),
+            "delete inexistente debe ser false sin error: {response}"
+        );
+        assert_eq!(count_items(&mut server), 0, "no se crean filas");
+    }
+}
+
+/// AC-0255-03: modo lectura por defecto lista solo tools de lectura.
+#[test]
+// @spec AC-0255-03
+fn test_ac_0255_03_readonly_default_lists_read_tools() {
+    let (_guard, database) = open_test_db("ac0255_03");
+    let mut server = McpServer::new(database).expect("servidor read-only");
+    authenticate(&mut server);
+    let listed = call(
+        &mut server,
+        r#"{"jsonrpc":"2.0","id":10,"method":"tools/list"}"#,
+    );
+    let tools = listed["result"]["tools"].as_array().expect("tools array");
+    let names: Vec<&str> = tools
+        .iter()
+        .filter_map(|tool| tool["name"].as_str())
+        .collect();
+    assert!(names.contains(&"query"));
+    assert!(!names.contains(&"insert") && !names.contains(&"update") && !names.contains(&"delete"));
+    for tool in tools {
+        assert_eq!(
+            tool["read_only"].as_bool(),
+            Some(true),
+            "solo lectura: {tool}"
+        );
+    }
+    let insert = r#"{"jsonrpc":"2.0","id":11,"method":"tools/call","params":{"name":"insert","arguments":{"table":"items","values":{"id":1,"name":"x"}}}}"#;
+    let response = call(&mut server, insert);
+    assert_eq!(response["error"]["code"].as_i64(), Some(ERR_SERVER));
+    assert!(
+        response["error"]["message"]
+            .as_str()
+            .unwrap_or("")
+            .to_lowercase()
+            .contains("permiso denegado")
     );
 }

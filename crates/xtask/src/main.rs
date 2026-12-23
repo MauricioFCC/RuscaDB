@@ -23,6 +23,7 @@
 //! Sin dependencias externas en runtime (solo `std` + `serde_json`) para
 //! mantener el bootstrap liviano.
 
+mod api_manifest;
 mod bench;
 mod gc;
 mod graph;
@@ -55,12 +56,13 @@ fn main() -> ExitCode {
         "audit" => guard_cmd(guards::audit),
         "gc" => gc_cmd(args.collect()),
         "how" => how::run(args.next()),
+        "api-manifest" => api_manifest::run(args.collect()),
         "bench-gate" => bench_gate_cmd(args.collect()),
         other => {
             eprintln!(
                 "comando desconocido: {other} (disponibles: trace, contract, judge, red, \
                  check-architecture, check-size, check-unsafe, check-specs, gen-specs-index, \
-                 mutation-score, check-commits, check-changelog, audit, gc, how, bench-gate)"
+                 mutation-score, check-commits, check-changelog, audit, gc, how, api-manifest, bench-gate)"
             );
             ExitCode::FAILURE
         }

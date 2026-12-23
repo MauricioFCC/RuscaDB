@@ -19,6 +19,8 @@ pub enum ArrowColumnType {
     Float64,
     /// Texto UTF-8.
     Utf8,
+    /// Booleano.
+    Boolean,
 }
 
 /// Tabla columnar Arrow en memoria.
@@ -42,6 +44,7 @@ impl ArrowColumnarTable {
                     ArrowColumnType::Int64 => DataType::Int64,
                     ArrowColumnType::Float64 => DataType::Float64,
                     ArrowColumnType::Utf8 => DataType::Utf8,
+                    ArrowColumnType::Boolean => DataType::Boolean,
                 };
                 Field::new(name, dt, true)
             })
@@ -104,6 +107,18 @@ impl ArrowColumnarTable {
                         .collect();
                     columns.push(Arc::new(StringArray::from(vals)));
                 }
+                ArrowColumnType::Boolean => {
+                    let vals: Vec<bool> = self
+                        .rows
+                        .iter()
+                        .map(|r| {
+                            r.get(col_idx).is_some_and(|s| {
+                                matches!(s.to_ascii_lowercase().as_str(), "true" | "1")
+                            })
+                        })
+                        .collect();
+                    columns.push(Arc::new(BooleanArray::from(vals)));
+                }
             }
         }
         if let Ok(batch) = RecordBatch::try_new(self.schema.clone(), columns) {
@@ -126,6 +141,8 @@ impl ArrowColumnarTable {
                         r.push(a.value(row).to_string());
                     } else if let Some(a) = arr.as_any().downcast_ref::<StringArray>() {
                         r.push(a.value(row).to_string());
+                    } else if let Some(a) = arr.as_any().downcast_ref::<BooleanArray>() {
+                        r.push(a.value(row).to_string());
                     } else {
                         r.push("NULL".to_string());
                     }
@@ -144,6 +161,86 @@ impl ArrowColumnarTable {
     pub fn num_batches(&self) -> usize {
         self.batches.len()
     }
+
+    /// Esquema ordenado `(nombre, tipo)` de la tabla.
+    pub fn schema(&self) -> Vec<(String, ArrowColumnType)> {
+        self.schema
+            .fields()
+            .iter()
+            .map(|field| field.name().clone())
+            .zip(self.column_types.iter().copied())
+            .collect()
+    }
+
+    /// Proyección no destructiva por nombres de columna en el orden pedido.
+    ///
+    /// Args:
+    ///     columns: Nombres de columna a conservar.
+    ///
+    /// Returns:
+    ///     Nueva tabla con las filas y tipos proyectados.
+    ///
+    /// Errors:
+    ///     [`ruscadb_core::RuscaError::ColumnNotFound`] si una columna no existe.
+    pub fn project(&self, columns: &[&str]) -> Result<Self, ruscadb_core::RuscaError> {
+        let schema = self.schema();
+        let mut indices = Vec::with_capacity(columns.len());
+        let mut projected_columns = Vec::with_capacity(columns.len());
+        for name in columns {
+            let Some(index) = schema.iter().position(|(candidate, _)| candidate == name) else {
+                return Err(ruscadb_core::RuscaError::ColumnNotFound {
+                    column: (*name).to_string(),
+                });
+            };
+            indices.push(index);
+            projected_columns.push(schema[index].clone());
+        }
+        let mut projected = ArrowColumnarTable::new(projected_columns);
+        for row in self.scan() {
+            let values: Vec<String> = indices
+                .iter()
+                .map(|index| row.get(*index).cloned().unwrap_or_default())
+                .collect();
+            projected.append_row(values);
+        }
+        projected.flush();
+        Ok(projected)
+    }
+
+    /// Filtro no destructivo por columna con un predicado booleano tipado.
+    ///
+    /// Args:
+    ///     column: Columna evaluada.
+    ///     predicate: Predicado sobre el valor textual de la celda.
+    ///
+    /// Returns:
+    ///     Nueva tabla con las filas que cumplen, conservando el orden.
+    ///
+    /// Errors:
+    ///     [`ruscadb_core::RuscaError::ColumnNotFound`] si la columna no existe.
+    pub fn filter(
+        &self,
+        column: &str,
+        predicate: &dyn Fn(&str) -> bool,
+    ) -> Result<Self, ruscadb_core::RuscaError> {
+        let schema = self.schema();
+        let Some(index) = schema.iter().position(|(candidate, _)| candidate == column) else {
+            return Err(ruscadb_core::RuscaError::ColumnNotFound {
+                column: column.to_string(),
+            });
+        };
+        let mut filtered = ArrowColumnarTable::new(schema);
+        for row in self.scan() {
+            if row
+                .get(index)
+                .is_some_and(|value| predicate(value.as_str()))
+            {
+                filtered.append_row(row);
+            }
+        }
+        filtered.flush();
+        Ok(filtered)
+    }
 }
 
 #[cfg(feature = "arrow-columnar")]
@@ -151,8 +248,9 @@ use crate::catalog::{Catalog, ColumnDef, ColumnType};
 #[cfg(feature = "arrow-columnar")]
 use crate::database::Database;
 #[cfg(feature = "arrow-columnar")]
-#[cfg(feature = "arrow-columnar")]
 use arrow::ipc::reader::{FileReader, StreamReader};
+#[cfg(feature = "arrow-columnar")]
+use arrow::ipc::writer::StreamWriter;
 #[cfg(feature = "arrow-columnar")]
 use ruscadb_core::{EdgeSet, Record, RecordId, RecordMeta, RuscaError, ScalarMap, ScalarValue};
 #[cfg(feature = "arrow-columnar")]
@@ -280,6 +378,105 @@ impl Database {
             self.commit()?;
         }
         Ok(inserted)
+    }
+
+    /// Exporta una tabla relacional a Arrow IPC stream determinista.
+    ///
+    /// Lee las filas por lotes de 1024, mapea `Int`/`Float`/`Text`/`Bool` a
+    /// columnas Arrow (preservando `NULL`) y serializa un stream IPC listo para
+    /// [`Self::insert_arrow_ipc`]. El orden es el del scan relacional estable.
+    ///
+    /// Args:
+    ///     table: Tabla relacional a exportar.
+    ///
+    /// Returns:
+    ///     Bytes del stream Arrow IPC.
+    ///
+    /// Errors:
+    ///     [`RuscaError::TableNotFound`] si la tabla no existe;
+    ///     [`RuscaError::InvalidConfig`] si Arrow rechaza el schema o el batch.
+    pub fn export_arrow_ipc(&mut self, table: &str) -> Result<Vec<u8>, RuscaError> {
+        let catalog = Catalog::load(self)?;
+        let definition = catalog.get(table)?.clone();
+        let rows = self.execute(&format!("SELECT * FROM {table}"))?;
+        let fields: Vec<Field> = definition
+            .columns
+            .iter()
+            .map(|column| {
+                let data_type = match column.col_type {
+                    ColumnType::Int => DataType::Int64,
+                    ColumnType::Float => DataType::Float64,
+                    ColumnType::Text => DataType::Utf8,
+                    ColumnType::Bool => DataType::Boolean,
+                };
+                Field::new(&column.name, data_type, true)
+            })
+            .collect();
+        let schema = Arc::new(Schema::new(fields));
+        let mut bytes = Vec::new();
+        {
+            let mut writer = StreamWriter::try_new(&mut bytes, schema.as_ref())
+                .map_err(|error| RuscaError::InvalidConfig(format!("arrow ipc writer: {error}")))?;
+            for chunk in rows.chunks(1024) {
+                let mut arrays: Vec<ArrayRef> = Vec::with_capacity(definition.columns.len());
+                for column in &definition.columns {
+                    match column.col_type {
+                        ColumnType::Int => {
+                            let values: Vec<Option<i64>> = chunk
+                                .iter()
+                                .map(|row| match row.get(&column.name) {
+                                    Some(ScalarValue::Int(value)) => Some(*value),
+                                    Some(ScalarValue::UInt(value)) => Some(*value as i64),
+                                    _ => None,
+                                })
+                                .collect();
+                            arrays.push(Arc::new(Int64Array::from(values)));
+                        }
+                        ColumnType::Float => {
+                            let values: Vec<Option<f64>> = chunk
+                                .iter()
+                                .map(|row| match row.get(&column.name) {
+                                    Some(ScalarValue::Float(value)) => Some(*value),
+                                    Some(ScalarValue::Int(value)) => Some(*value as f64),
+                                    _ => None,
+                                })
+                                .collect();
+                            arrays.push(Arc::new(Float64Array::from(values)));
+                        }
+                        ColumnType::Text => {
+                            let values: Vec<Option<&str>> = chunk
+                                .iter()
+                                .map(|row| match row.get(&column.name) {
+                                    Some(ScalarValue::Text(value)) => Some(value.as_str()),
+                                    _ => None,
+                                })
+                                .collect();
+                            arrays.push(Arc::new(StringArray::from(values)));
+                        }
+                        ColumnType::Bool => {
+                            let values: Vec<Option<bool>> = chunk
+                                .iter()
+                                .map(|row| match row.get(&column.name) {
+                                    Some(ScalarValue::Bool(value)) => Some(*value),
+                                    _ => None,
+                                })
+                                .collect();
+                            arrays.push(Arc::new(BooleanArray::from(values)));
+                        }
+                    }
+                }
+                let batch = RecordBatch::try_new(schema.clone(), arrays).map_err(|error| {
+                    RuscaError::InvalidConfig(format!("arrow ipc batch: {error}"))
+                })?;
+                writer.write(&batch).map_err(|error| {
+                    RuscaError::InvalidConfig(format!("arrow ipc write: {error}"))
+                })?;
+            }
+            writer
+                .finish()
+                .map_err(|error| RuscaError::InvalidConfig(format!("arrow ipc finish: {error}")))?;
+        }
+        Ok(bytes)
     }
 }
 

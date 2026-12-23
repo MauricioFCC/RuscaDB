@@ -11,7 +11,7 @@
 //! [`McpServer::issue_session_token`]; la rotación del keystore
 //! ([`McpServer::rotate_keystore`]) invalida las sesiones en curso.
 
-use ruscadb::{Database, Keystore, RecordId, RuscaError, ScalarMap, ScalarValue};
+use ruscadb::{Database, Keystore, RecordId, Role, RuscaError, ScalarMap, ScalarValue};
 use serde_json::{Value, json};
 use std::path::Path;
 
@@ -327,6 +327,9 @@ impl McpServer {
                 }
             }
             "insert" if self.read_write => {
+                if self.db.current_role() == Role::Read {
+                    return denied_write(id, "insert");
+                }
                 let Some(table) = arguments.get("table").and_then(Value::as_str) else {
                     return error_response(
                         id,
@@ -350,10 +353,13 @@ impl McpServer {
                     Ok(record) => {
                         ok_response(id, json!({ "inserted": true, "id": format!("{record}") }))
                     }
-                    Err(error) => error_response(id, ERR_SERVER, format!("insert falló: {error}")),
+                    Err(error) => db_write_error(id, "insert", error),
                 }
             }
             "update" if self.read_write => {
+                if self.db.current_role() == Role::Read {
+                    return denied_write(id, "update");
+                }
                 let Some(table) = arguments.get("table").and_then(Value::as_str) else {
                     return error_response(
                         id,
@@ -379,10 +385,13 @@ impl McpServer {
                     .collect();
                 match self.db.update(table, &record_id, scalars) {
                     Ok(updated) => ok_response(id, json!({ "updated": updated })),
-                    Err(error) => error_response(id, ERR_SERVER, format!("update falló: {error}")),
+                    Err(error) => db_write_error(id, "update", error),
                 }
             }
             "delete" if self.read_write => {
+                if self.db.current_role() == Role::Read {
+                    return denied_write(id, "delete");
+                }
                 let Some(table) = arguments.get("table").and_then(Value::as_str) else {
                     return error_response(
                         id,
@@ -396,17 +405,12 @@ impl McpServer {
                 };
                 match self.db.delete(table, &record_id) {
                     Ok(deleted) => ok_response(id, json!({ "deleted": deleted })),
-                    Err(error) => error_response(id, ERR_SERVER, format!("delete falló: {error}")),
+                    Err(error) => db_write_error(id, "delete", error),
                 }
             }
-            // SPEC-0091: las tools de escritura estructurada son read_write-only;
+            // SPEC-0091/0255: las tools de escritura estructurada son read_write-only;
             // sin el opt-in responden un rechazo accionable (no "tool desconocida").
-            "update" | "delete" => error_response(
-                id,
-                ERR_SERVER,
-                "permiso denegado: las tools 'update'/'delete' requieren McpServer::read_write"
-                    .to_string(),
-            ),
+            "insert" | "update" | "delete" => denied_write(id, name),
             "tables" => match self.db.tables() {
                 Ok(tables) => ok_response(id, json!({ "tables": tables })),
                 Err(error) => error_response(id, ERR_SERVER, format!("tables falló: {error}")),
@@ -516,28 +520,34 @@ impl McpServer {
     fn tool_catalog(&self) -> Value {
         let mut tools = vec![
             json!({
+                "read_only": true,
                 "name": "query",
                 "description": "Ejecuta una sentencia RQL (SELECT) y devuelve las filas como objetos."
             }),
             json!({
+                "read_only": true,
                 "name": "tables",
                 "description": "Lista los nombres de tabla del catálogo."
             }),
             json!({
+                "read_only": true,
                 "name": "integrity_check",
                 "description": "Verifica WAL, heap e índice vectorial y reporta banderas de integridad."
             }),
         ];
         if self.read_write {
             tools.push(json!({
+                "read_only": false,
                 "name": "insert",
                 "description": "Inserta una fila (arguments.table y arguments.values columna->valor)."
             }));
             tools.push(json!({
+                "read_only": false,
                 "name": "update",
                 "description": "Actualiza columnas de una fila por RecordId (arguments.table, arguments.id, arguments.values)."
             }));
             tools.push(json!({
+                "read_only": false,
                 "name": "delete",
                 "description": "Borra lógicamente una fila por RecordId (arguments.table y arguments.id)."
             }));
@@ -665,6 +675,25 @@ fn scalar_to_json(value: &ScalarValue) -> Value {
 ///     La respuesta JSON como texto.
 fn ok_response(id: Value, result: Value) -> String {
     json!({ "jsonrpc": "2.0", "id": id, "result": result }).to_string()
+}
+
+/// Respuesta de permiso denegado estable para tools de escritura.
+fn denied_write(id: Value, tool: &str) -> String {
+    error_response(
+        id,
+        ERR_SERVER,
+        format!(
+            "permiso denegado: la tool '{tool}' requiere rol Write o Admin y servidor read_write"
+        ),
+    )
+}
+
+/// Traduce errores de escritura de la base sin filtrar detalles internos.
+fn db_write_error(id: Value, tool: &str, error: RuscaError) -> String {
+    match error {
+        RuscaError::PermissionDenied { .. } => denied_write(id, tool),
+        other => error_response(id, ERR_SERVER, format!("{tool} fallo: {other}")),
+    }
 }
 
 /// Compone una respuesta JSON-RPC con `error` (sin `result`).

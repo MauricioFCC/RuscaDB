@@ -9,6 +9,24 @@ proyecto se adhiere a [Semantic Versioning](https://semver.org/lang/es/).
 
 ### Added
 
+- **SPEC-0253..0260 (2026-12-22)**: 8 specs nuevas implementadas y trazadas
+  (23 ACs, 255 specs / 867 ACs):
+  - SPEC-0253 `columnar_export`: `Database::export_arrow_ipc` (stream Arrow IPC
+    determinista por lotes de 1024, NULL y tipos preservados).
+  - SPEC-0254 `columnar_projection`: `ArrowColumnarTable::project`/`filter` no
+    destructivos con `ColumnNotFound` tipado y soporte `Boolean`.
+  - SPEC-0255 `mcp_write_guard`: RBAC centralizado en write tools MCP, rechazo
+    estable `-32000` sin filtrar detalles y `read_only` en `tools/list`.
+  - SPEC-0256 `otel_traces`: `SpanCollector` acotado opt-in, spans de
+    `open/insert/query/update/delete/close`, export OTLP/JSON y `SloGate` p99/error rate.
+  - SPEC-0257 `public_api_manifest`: `cargo xtask api-manifest [--json] [--check]`
+    determinista con features, simbolos ordenados y gate de compatibilidad.
+  - SPEC-0258 `rbac_audit_chain`: audit JSONL con `prev_hash`/`hash` SHA-256 y
+    `verify_audit_chain`, denegaciones RBAC auditadas e instancias aisladas.
+  - SPEC-0259 `store_sync`: `export_sync_delta`/`apply_sync_delta` LWW
+    `(counter, actor)` con reloj vectorial monotono, tombstones e idempotencia.
+  - SPEC-0260 `ts_materialized`: agregados OHLCV persistidos en sidecar
+    versionado `<data>.ts_ohlcv.json`, retencion/downsampling opt-in y reopen.
 - **Auditoría de paridad (2026-12-16)**: 24 specs `proposed` (SPEC-0229 ..
   SPEC-0252, 84 ACs planificados) que cubren los huecos reales de la auditoría
   M1–M22 deduplicados contra lo ya implementado; análisis en

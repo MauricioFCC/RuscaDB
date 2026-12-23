@@ -238,6 +238,7 @@ impl Database {
         mut record: Record,
     ) -> Result<RecordId, RuscaError> {
         self.ensure_writable("insert_record")?;
+        let _span = self.span_guard("insert", &[("operation", "insert"), ("table", table)]);
         self.mark_mutated();
         let (tx, is_auto_commit) = match self.active_tx {
             Some(tx) => (tx, false),
@@ -441,6 +442,12 @@ impl Database {
     ///     errores de esquema del ejecutor en otro caso.
     pub fn execute_at(&mut self, query: &str, snapshot: &Snapshot) -> Result<Vec<Row>, RuscaError> {
         let started = std::time::Instant::now();
+        let span_name = if Self::is_write_statement(query) {
+            "execute"
+        } else {
+            "query"
+        };
+        let _span = self.span_guard(span_name, &[("operation", span_name)]);
         // RBAC (SPEC-0066): las sentencias DML requieren rol Write o superior.
         if Self::is_write_statement(query) {
             self.require_write("execute")?;

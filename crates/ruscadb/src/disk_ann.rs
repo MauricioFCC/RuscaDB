@@ -392,7 +392,7 @@ mod tests {
         ];
         let truth: Vec<Vec<u64>> = queries.iter().map(|q| exact_top(&vectors, q, 5)).collect();
         let nprobe = calibrate_nprobe(&index, &queries, &truth, 5, 0.95);
-        assert!(nprobe >= 1 && nprobe <= 4);
+        assert!((1..=4).contains(&nprobe));
         let mut hits = 0usize;
         for (query, expected) in queries.iter().zip(truth.iter()) {
             let got: BTreeSet<u64> = index

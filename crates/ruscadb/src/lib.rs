@@ -39,10 +39,13 @@ mod indexes;
 mod join;
 mod lock;
 mod metrics;
+mod otel_traces;
 mod row_update;
 mod stats;
+mod store_sync;
 mod table_api;
 mod ts_api;
+mod ts_materialized;
 
 #[cfg(feature = "acorn")]
 mod acorn;
@@ -350,13 +353,20 @@ pub use vle::{VleDatabase, VleRecord};
 #[cfg(feature = "zstd-real")]
 pub use zstd_real::ZstdReal;
 
-pub use auth::{AuditEntry, Role};
+pub use auth::{AuditEntry, AuditVerification, Role, verify_audit_chain};
 pub use blob_pipeline::{BlobJobResult, PipelineStatus};
 pub use builder::DatabaseBuilder;
 pub use cache::{CacheMetrics, CostReport};
 pub use doctor::DoctorReport;
 pub use features::FEATURES;
 pub use metrics::Metrics;
+pub use otel_traces::{
+    CollectedSpan, SloGate, SloVerdict, SpanCollector, SpanGuard, SpanHandle, new_span_handle,
+};
+pub use store_sync::{SyncDelta, SyncEntry, SyncReport, SyncVersion};
+pub use ts_materialized::{
+    OhlcvAggregate, OhlcvBucket, OhlcvCompactionReport, OhlcvPoint, OhlcvRetention,
+};
 
 pub use catalog::{Catalog, ColumnDef, ColumnType, IndexDef, TableDef};
 pub use conformance::{canonical_number, canonical_rows, compare, scalar_json};

@@ -252,3 +252,11 @@
 | SPEC-0250 | `supply_chain_security` | implemented | real | `supply_chain_security.md` |
 | SPEC-0251 | `kms_cloud_adapters` | implemented | real | `kms_cloud_adapters.md` |
 | SPEC-0252 | `attach_readonly_branching` | implemented | real | `attach_readonly_branching.md` |
+| SPEC-0253 | `columnar_export` | implemented | real | `misellium_columnar_export.md` |
+| SPEC-0254 | `columnar_projection` | implemented | real | `misellium_columnar_projection.md` |
+| SPEC-0255 | `mcp_write_guard` | implemented | real | `misellium_mcp_write_guard.md` |
+| SPEC-0256 | `otel_traces` | implemented | real | `misellium_otel_traces.md` |
+| SPEC-0257 | `public_api_manifest` | implemented | real | `misellium_public_api_manifest.md` |
+| SPEC-0258 | `rbac_audit_chain` | implemented | real | `misellium_rbac_audit_chain.md` |
+| SPEC-0259 | `store_sync` | implemented | real | `misellium_store_sync.md` |
+| SPEC-0260 | `ts_materialized` | implemented | real | `misellium_ts_materialized.md` |
