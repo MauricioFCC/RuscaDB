@@ -31,11 +31,15 @@ proyecto se adhiere a [Semantic Versioning](https://semver.org/lang/es/).
 - **SPEC-0263 (2026-12-23)**: seguimiento del guardian `xtask`.
   - `cargo xtask check-duplication [--update]`: bloques duplicados de >=12
     lineas normalizadas por par de ficheros; baseline `duplication-baseline.txt`
-    (3 pares / 80 lineas congeladas) solo baja e ignora tests/strings/comments.
+    (0 pares: la pasada de burn-down extrajo helpers en `eval.rs`, unifico
+    `topk`-`join` y factorizo wrappers FFI) solo baja e ignora
+    tests/strings/comments.
   - `check-complexity` distingue `||` de OR logico frente a closure vacia;
-    baseline rebajado de 157 a 147 funciones (cierre de 10 entradas: 7 por el
-    heuristico y 3 por extraccion de helpers en `check_specs`,
-    `check_architecture` y `check_size`).
+    baseline rebajado de 157 a **128** funciones (19 entradas: 7 por el
+    heuristico, 3 por `check_specs`/`check_architecture`/`check_size` y 9 por
+    `bench`/`guards`/`how`/`red`/`main`/`api_manifest` + 4 en `ruscadb`
+    (`is_simple_select`, `extract_points`, `execute_insert`,
+    `parse_window_spec`)).
   - `api-baseline.json` (1941 lineas, 45 KB) y
     `cargo xtask api-manifest --check api-baseline.json` cableado en el job
     `architecture`, release gate, `AGENTS.md`, `verification.md` y

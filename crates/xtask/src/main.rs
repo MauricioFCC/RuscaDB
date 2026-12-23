@@ -207,84 +207,94 @@ fn check_changelog_cmd(args: Vec<String>) -> ExitCode {
 /// Recolecta artefactos regenerables. Por defecto es dry-run y conserva lo
 /// más reciente que 24 h; `--all` ignora la antigüedad.
 fn gc_cmd(args: Vec<String>) -> ExitCode {
+    let (options, root) = match parse_gc_args(&args) {
+        Ok(parsed) => parsed,
+        Err(message) => {
+            eprintln!("{message}");
+            return ExitCode::from(2);
+        }
+    };
+    let Some(root) = root.or_else(workspace_root) else {
+        eprintln!("[FAIL] xtask gc: no se pudo determinar la ra?z del workspace");
+        return ExitCode::FAILURE;
+    };
+    match gc::collect(&root, &options) {
+        Ok(report) => gc_report_exit(&report, options.json),
+        Err(detail) => {
+            eprintln!("[FAIL] {detail}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+/// Parsea las opciones de `gc` (`--apply`, `--all`, `--json`, `--root`).
+fn parse_gc_args(args: &[String]) -> Result<(gc::GcOptions, Option<PathBuf>), String> {
+    const USAGE: &str =
+        "uso: cargo xtask gc [--apply] [--all] [--max-age-hours N] [--json] [--root DIR]";
     let mut options = gc::GcOptions::default();
     let mut root = None;
     let mut index = 0;
     while index < args.len() {
-        match args[index].as_str() {
+        let option = args[index].as_str();
+        match option {
             "--apply" => options.apply = true,
             "--dry-run" => options.apply = false,
             "--all" => options.all = true,
             "--json" => options.json = true,
             "--max-age-hours" => {
                 index += 1;
-                let Some(value) = args.get(index).and_then(|value| value.parse::<u64>().ok())
-                else {
-                    eprintln!(
-                        "uso: cargo xtask gc [--apply] [--all] [--max-age-hours N] [--json] [--root DIR]"
-                    );
-                    return ExitCode::from(2);
-                };
+                let value = args
+                    .get(index)
+                    .and_then(|value| value.parse::<u64>().ok())
+                    .ok_or_else(|| USAGE.to_string())?;
                 options.max_age = std::time::Duration::from_secs(value.saturating_mul(3600));
             }
             "--root" => {
                 index += 1;
-                let Some(value) = args.get(index) else {
-                    eprintln!("uso: cargo xtask gc --root <directorio>");
-                    return ExitCode::from(2);
-                };
-                root = Some(PathBuf::from(value));
+                root = Some(PathBuf::from(args.get(index).ok_or_else(|| {
+                    "uso: cargo xtask gc --root <directorio>".to_string()
+                })?));
             }
-            other => {
-                eprintln!("argumento desconocido: {other}");
-                return ExitCode::from(2);
-            }
+            other => return Err(format!("argumento desconocido: {other}")),
         }
         index += 1;
     }
-    let Some(root) = root.or_else(workspace_root) else {
-        eprintln!("[FAIL] xtask gc: no se pudo determinar la raíz del workspace");
-        return ExitCode::FAILURE;
-    };
-    match gc::collect(&root, &options) {
-        Ok(report) => {
-            if options.json {
-                println!("{}", gc::report_json(&report));
-            } else {
-                println!(
-                    "[gc] root={} dry_run={} candidates={} total={} B removed={} B",
-                    report.root.display(),
-                    report.dry_run,
-                    report.candidates.len(),
-                    report.total_bytes,
-                    report.removed_bytes
-                );
-                for candidate in &report.candidates {
-                    println!(
-                        "  - {} {} ({} B, {} s)",
-                        candidate.action.as_str(),
-                        candidate.path.display(),
-                        candidate.bytes,
-                        candidate.age.as_secs()
-                    );
-                }
-                for warning in &report.warnings {
-                    eprintln!("  ~ {warning}");
-                }
-                for error in &report.errors {
-                    eprintln!("  ! {error}");
-                }
-            }
-            if report.errors.is_empty() {
-                ExitCode::SUCCESS
-            } else {
-                ExitCode::FAILURE
-            }
+    Ok((options, root))
+}
+
+/// Imprime el reporte de `gc` y devuelve el codigo de salida.
+fn gc_report_exit(report: &gc::GcReport, json: bool) -> ExitCode {
+    if json {
+        println!("{}", gc::report_json(report));
+    } else {
+        println!(
+            "[gc] root={} dry_run={} candidates={} total={} B removed={} B",
+            report.root.display(),
+            report.dry_run,
+            report.candidates.len(),
+            report.total_bytes,
+            report.removed_bytes
+        );
+        for candidate in &report.candidates {
+            println!(
+                "  - {} {} ({} B, {} s)",
+                candidate.action.as_str(),
+                candidate.path.display(),
+                candidate.bytes,
+                candidate.age.as_secs()
+            );
         }
-        Err(detail) => {
-            eprintln!("[FAIL] {detail}");
-            ExitCode::FAILURE
+        for warning in &report.warnings {
+            eprintln!("  ~ {warning}");
         }
+        for error in &report.errors {
+            eprintln!("  ! {error}");
+        }
+    }
+    if report.errors.is_empty() {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::FAILURE
     }
 }
 
@@ -344,72 +354,28 @@ fn mutation_score_cmd(args: Vec<String>) -> ExitCode {
 /// Compara dos reportes JSON de benchmarks (SPEC-0198) y falla si el QPS cae
 /// más del umbral o si p95 sube más del umbral.
 fn bench_gate_cmd(args: Vec<String>) -> ExitCode {
-    const USAGE: &str = "uso: cargo xtask bench-gate --baseline <json> --head <json> \
-                         [--max-qps-drop PCT] [--max-p95-increase PCT]";
-    let mut baseline = None;
-    let mut head = None;
-    let mut thresholds = bench::BenchThresholds::default();
-    let mut index = 0;
-    while index < args.len() {
-        match args[index].as_str() {
-            "--baseline" => {
-                index += 1;
-                let Some(value) = args.get(index) else {
-                    eprintln!("{USAGE}");
-                    return ExitCode::from(2);
-                };
-                baseline = Some(PathBuf::from(value));
-            }
-            "--head" => {
-                index += 1;
-                let Some(value) = args.get(index) else {
-                    eprintln!("{USAGE}");
-                    return ExitCode::from(2);
-                };
-                head = Some(PathBuf::from(value));
-            }
-            "--max-qps-drop" => {
-                index += 1;
-                let Some(value) = parse_pct(args.get(index)) else {
-                    eprintln!("{USAGE}");
-                    return ExitCode::from(2);
-                };
-                thresholds.max_qps_drop_pct = value;
-            }
-            "--max-p95-increase" => {
-                index += 1;
-                let Some(value) = parse_pct(args.get(index)) else {
-                    eprintln!("{USAGE}");
-                    return ExitCode::from(2);
-                };
-                thresholds.max_p95_increase_pct = value;
-            }
-            other => {
-                eprintln!("argumento desconocido: {other}");
-                return ExitCode::from(2);
-            }
+    let parsed = match parse_bench_gate_args(&args) {
+        Ok(parsed) => parsed,
+        Err(message) => {
+            eprintln!("{message}");
+            return ExitCode::from(2);
         }
-        index += 1;
-    }
-    let (Some(baseline), Some(head)) = (baseline, head) else {
-        eprintln!("{USAGE}");
-        return ExitCode::from(2);
     };
-    let baseline = match read_json(&baseline) {
+    let baseline = match read_json(&parsed.baseline) {
         Ok(value) => value,
         Err(detail) => {
             eprintln!("[FAIL] {detail}");
             return ExitCode::from(2);
         }
     };
-    let head = match read_json(&head) {
+    let head = match read_json(&parsed.head) {
         Ok(value) => value,
         Err(detail) => {
             eprintln!("[FAIL] {detail}");
             return ExitCode::from(2);
         }
     };
-    match bench::evaluate(&baseline, &head, &thresholds) {
+    match bench::evaluate(&baseline, &head, &parsed.thresholds) {
         Ok(detail) => {
             println!("{detail}");
             ExitCode::SUCCESS
@@ -419,6 +385,56 @@ fn bench_gate_cmd(args: Vec<String>) -> ExitCode {
             ExitCode::FAILURE
         }
     }
+}
+
+/// Argumentos validados de `bench-gate`.
+struct BenchGateArgs {
+    baseline: PathBuf,
+    head: PathBuf,
+    thresholds: bench::BenchThresholds,
+}
+
+/// Parsea `--baseline`, `--head`, `--max-qps-drop` y `--max-p95-increase`.
+fn parse_bench_gate_args(args: &[String]) -> Result<BenchGateArgs, String> {
+    const USAGE: &str = "uso: cargo xtask bench-gate --baseline <json> --head <json> \
+                         [--max-qps-drop PCT] [--max-p95-increase PCT]";
+    let mut baseline = None;
+    let mut head = None;
+    let mut thresholds = bench::BenchThresholds::default();
+    let mut index = 0;
+    while index < args.len() {
+        let option = args[index].as_str();
+        let value = args.get(index + 1);
+        match option {
+            "--baseline" => {
+                baseline = value.map(PathBuf::from);
+                index += 1;
+            }
+            "--head" => {
+                head = value.map(PathBuf::from);
+                index += 1;
+            }
+            "--max-qps-drop" => {
+                thresholds.max_qps_drop_pct = parse_pct(value).ok_or_else(|| USAGE.to_string())?;
+                index += 1;
+            }
+            "--max-p95-increase" => {
+                thresholds.max_p95_increase_pct =
+                    parse_pct(value).ok_or_else(|| USAGE.to_string())?;
+                index += 1;
+            }
+            other => return Err(format!("argumento desconocido: {other}")),
+        }
+        index += 1;
+    }
+    let (Some(baseline), Some(head)) = (baseline, head) else {
+        return Err(USAGE.to_string());
+    };
+    Ok(BenchGateArgs {
+        baseline,
+        head,
+        thresholds,
+    })
 }
 
 /// Parsea un porcentaje finito en `0..=100` (umbrales del `bench-gate`).
@@ -469,32 +485,58 @@ fn red_cmd(spec_path: Option<String>) -> ExitCode {
         return ExitCode::from(2);
     };
     let Some(root) = workspace_root() else {
-        eprintln!("[FAIL] xtask red: no se pudo determinar la raíz del workspace");
+        eprintln!("[FAIL] xtask red: no se pudo determinar la ra?z del workspace");
         return ExitCode::from(2);
     };
-    let path = if Path::new(&spec_path).is_absolute() {
-        PathBuf::from(&spec_path)
-    } else {
-        root.join(&spec_path)
-    };
+    let path = resolve_spec_path(&root, &spec_path);
     let Ok(text) = fs::read_to_string(&path) else {
         eprintln!("[FAIL] xtask red: no se pudo leer {spec_path}");
         return ExitCode::from(2);
     };
     let spec = red::parse_spec(&text);
+    if let Err(code) = validate_red_spec(&spec_path, &spec) {
+        return code;
+    }
+    let output = match run_red_command(&spec) {
+        Ok(output) => output,
+        Err(error) => {
+            eprintln!("[FAIL] xtask red: no se pudo ejecutar cargo test: {error}");
+            return ExitCode::from(2);
+        }
+    };
+    let mut combined = String::from_utf8_lossy(&output.stdout).into_owned();
+    combined.push_str(&String::from_utf8_lossy(&output.stderr));
+    report_red_verdict(&combined, &spec_path, spec.tests.len())
+}
+
+/// Resuelve la ruta del spec (absoluta o relativa a la raiz).
+fn resolve_spec_path(root: &Path, spec_path: &str) -> PathBuf {
+    if Path::new(spec_path).is_absolute() {
+        PathBuf::from(spec_path)
+    } else {
+        root.join(spec_path)
+    }
+}
+
+/// Valida que el spec este en curso y cite tests; devuelve codigo 2 si no.
+fn validate_red_spec(spec_path: &str, spec: &red::RedSpec) -> Result<(), ExitCode> {
     if !red::is_in_progress(&spec.status) {
         eprintln!(
             "[FAIL] xtask red: {spec_path} declara status '{}'; el gate RED-first solo \
              aplica a specs 'planned'/'draft'",
             spec.status
         );
-        return ExitCode::from(2);
+        return Err(ExitCode::from(2));
     }
     if spec.tests.is_empty() {
-        eprintln!("[FAIL] xtask red: {spec_path} no cita ningún test en sus ACs");
-        return ExitCode::from(2);
+        eprintln!("[FAIL] xtask red: {spec_path} no cita ning?n test en sus ACs");
+        return Err(ExitCode::from(2));
     }
+    Ok(())
+}
 
+/// Construye y ejecuta `cargo test` con los tests/crates del spec.
+fn run_red_command(spec: &red::RedSpec) -> std::io::Result<std::process::Output> {
     let mut command = Command::new("cargo");
     command.arg("test");
     if spec.crates.is_empty() {
@@ -508,34 +550,28 @@ fn red_cmd(spec_path: Option<String>) -> ExitCode {
     command.arg("--no-fail-fast");
     command.args(["--", "--exact"]);
     command.args(&spec.tests);
-    let output = match command.output() {
-        Ok(output) => output,
-        Err(error) => {
-            eprintln!("[FAIL] xtask red: no se pudo ejecutar cargo test: {error}");
-            return ExitCode::from(2);
-        }
-    };
-    let mut combined = String::from_utf8_lossy(&output.stdout).into_owned();
-    combined.push_str(&String::from_utf8_lossy(&output.stderr));
+    command.output()
+}
 
-    match red::evaluate(&combined) {
+/// Traduce el veredicto RED-first al codigo de salida del comando.
+fn report_red_verdict(combined: &str, spec_path: &str, test_count: usize) -> ExitCode {
+    match red::evaluate(combined) {
         red::RedVerdict::Red => {
             println!(
-                "[OK] xtask red: {} test(s) RED en {spec_path} (evidencia test-first).",
-                spec.tests.len()
+                "[OK] xtask red: {test_count} test(s) RED en {spec_path} (evidencia test-first)."
             );
             ExitCode::SUCCESS
         }
         red::RedVerdict::AlreadyPassing => {
             eprintln!(
                 "[FAIL] xtask red: los tests de {spec_path} ya pasan; no hay evidencia RED \
-                 (el spec debería seguir 'planned' solo con tests rojos)"
+                 (el spec deber?a seguir 'planned' solo con tests rojos)"
             );
             ExitCode::from(1)
         }
         red::RedVerdict::Missing => {
             eprintln!(
-                "[FAIL] xtask red: no se ejecutó ningún test de {spec_path}; revisa los nombres \
+                "[FAIL] xtask red: no se ejecut? ning?n test de {spec_path}; revisa los nombres \
                  `test:` de sus ACs"
             );
             ExitCode::from(2)

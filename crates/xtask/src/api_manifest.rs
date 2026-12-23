@@ -112,37 +112,32 @@ fn manifest_from_source(source: &str, version: &str, features: &[String]) -> Val
 fn crate_version(root: &Path) -> Result<String, String> {
     let manifest = fs::read_to_string(root.join("crates/ruscadb/Cargo.toml"))
         .map_err(|error| format!("no se pudo leer crates/ruscadb/Cargo.toml: {error}"))?;
-    let mut in_package = false;
-    for line in manifest.lines() {
-        let trimmed = line.trim();
-        if trimmed.starts_with('[') {
-            in_package = trimmed == "[package]";
-            continue;
-        }
-        if in_package
-            && trimmed.starts_with("version")
-            && let Some(value) = quoted_value(trimmed)
-        {
-            return Ok(value);
-        }
+    if let Some(version) = version_from_section(&manifest, "[package]") {
+        return Ok(version);
     }
     let workspace = fs::read_to_string(root.join("Cargo.toml"))
         .map_err(|error| format!("no se pudo leer Cargo.toml: {error}"))?;
-    let mut in_workspace_package = false;
-    for line in workspace.lines() {
+    version_from_section(&workspace, "[workspace.package]")
+        .ok_or_else(|| "no se encontro version de crate/workspace".to_string())
+}
+
+/// Busca `version = "..."` dentro de una seccion TOML `[section]`.
+fn version_from_section(text: &str, section: &str) -> Option<String> {
+    let mut inside = false;
+    for line in text.lines() {
         let trimmed = line.trim();
         if trimmed.starts_with('[') {
-            in_workspace_package = trimmed == "[workspace.package]";
+            inside = trimmed == section;
             continue;
         }
-        if in_workspace_package
+        if inside
             && trimmed.starts_with("version")
             && let Some(value) = quoted_value(trimmed)
         {
-            return Ok(value);
+            return Some(value);
         }
     }
-    Err("no se encontro version de crate/workspace".to_string())
+    None
 }
 
 /// Extrae el primer valor entre comillas de una linea `clave = "valor"`.
@@ -202,6 +197,11 @@ fn cfg_features(attrs: &[String]) -> Vec<String> {
     names.into_iter().collect()
 }
 
+/// `true` si la linea esta vacia o es un comentario `//`.
+fn is_ignored_line(line: &str) -> bool {
+    line.is_empty() || line.starts_with("//")
+}
+
 /// Parsea los items publicos de `lib.rs` (ignorando comentarios y `#[cfg(test)]`).
 fn parse_symbols(source: &str) -> Vec<ParsedSymbol> {
     let mut symbols: BTreeMap<String, ParsedSymbol> = BTreeMap::new();
@@ -219,7 +219,7 @@ fn parse_symbols(source: &str) -> Vec<ParsedSymbol> {
             }
             continue;
         }
-        if line.is_empty() || line.starts_with("//") {
+        if is_ignored_line(line) {
             continue;
         }
         if line == "#[cfg(test)]" {
@@ -446,29 +446,13 @@ pub fn is_compatible(changes: &[ApiChange]) -> bool {
 /// Returns:
 ///     Codigo de salida (`0` ok, `1` incompatible, `2` uso/error).
 pub fn run(args: Vec<String>) -> ExitCode {
-    let mut json_output = false;
-    let mut check: Option<PathBuf> = None;
-    let mut index = 0;
-    while index < args.len() {
-        match args[index].as_str() {
-            "--json" => json_output = true,
-            "--check" => {
-                index += 1;
-                let Some(path) = args.get(index) else {
-                    eprintln!("uso: cargo xtask api-manifest [--json] [--check <baseline.json>]");
-                    return ExitCode::from(2);
-                };
-                check = Some(PathBuf::from(path));
-            }
-            other => {
-                eprintln!(
-                    "uso: cargo xtask api-manifest [--json] [--check <baseline.json>] (argumento desconocido: {other})"
-                );
-                return ExitCode::from(2);
-            }
+    let (json_output, check) = match parse_run_args(&args) {
+        Ok(parsed) => parsed,
+        Err(message) => {
+            eprintln!("{message}");
+            return ExitCode::from(2);
         }
-        index += 1;
-    }
+    };
     let Some(root) = crate::workspace_root() else {
         eprintln!("[FAIL] xtask api-manifest: no se pudo determinar la raiz del workspace");
         return ExitCode::from(2);
@@ -481,60 +465,96 @@ pub fn run(args: Vec<String>) -> ExitCode {
         }
     };
     if let Some(path) = check {
-        let baseline_text = match fs::read_to_string(&path) {
-            Ok(text) => text,
+        return check_baseline(&path, &current, json_output);
+    }
+    print_manifest_summary(&root, &current, json_output)
+}
+
+/// Parsea `--json` y `--check <baseline.json>` de `api-manifest`.
+fn parse_run_args(args: &[String]) -> Result<(bool, Option<PathBuf>), String> {
+    const USAGE: &str = "uso: cargo xtask api-manifest [--json] [--check <baseline.json>]";
+    let mut json_output = false;
+    let mut check = None;
+    let mut index = 0;
+    while index < args.len() {
+        match args[index].as_str() {
+            "--json" => json_output = true,
+            "--check" => {
+                index += 1;
+                let path = args.get(index).ok_or_else(|| USAGE.to_string())?;
+                check = Some(PathBuf::from(path));
+            }
+            other => return Err(format!("{USAGE} (argumento desconocido: {other})")),
+        }
+        index += 1;
+    }
+    Ok((json_output, check))
+}
+
+/// Compara el manifiesto actual contra el baseline y devuelve el codigo C.
+fn check_baseline(path: &Path, current: &Value, json_output: bool) -> ExitCode {
+    let baseline_text = match fs::read_to_string(path) {
+        Ok(text) => text,
+        Err(error) => {
+            eprintln!(
+                "[FAIL] xtask api-manifest: no se pudo leer {}: {error}",
+                path.display()
+            );
+            return ExitCode::from(2);
+        }
+    };
+    let baseline: Value = match serde_json::from_str(&baseline_text) {
+        Ok(value) => value,
+        Err(error) => {
+            eprintln!("[FAIL] xtask api-manifest: baseline invalido: {error}");
+            return ExitCode::from(2);
+        }
+    };
+    let changes = compare_manifests(&baseline, current);
+    let compatible = is_compatible(&changes);
+    if json_output {
+        let report = changes_report(&changes, compatible);
+        match serde_json::to_string_pretty(&report) {
+            Ok(text) => println!("{text}"),
             Err(error) => {
-                eprintln!(
-                    "[FAIL] xtask api-manifest: no se pudo leer {}: {error}",
-                    path.display()
-                );
+                eprintln!("[FAIL] xtask api-manifest: {error}");
                 return ExitCode::from(2);
-            }
-        };
-        let baseline: Value = match serde_json::from_str(&baseline_text) {
-            Ok(value) => value,
-            Err(error) => {
-                eprintln!("[FAIL] xtask api-manifest: baseline invalido: {error}");
-                return ExitCode::from(2);
-            }
-        };
-        let changes = compare_manifests(&baseline, &current);
-        let compatible = is_compatible(&changes);
-        if json_output {
-            let report = json!({
-                "compatible": compatible,
-                "changes": changes
-                    .iter()
-                    .map(|change| json!({
-                        "kind": change.kind,
-                        "path": change.path,
-                        "detail": change.detail,
-                    }))
-                    .collect::<Vec<_>>(),
-            });
-            match serde_json::to_string_pretty(&report) {
-                Ok(text) => println!("{text}"),
-                Err(error) => {
-                    eprintln!("[FAIL] xtask api-manifest: {error}");
-                    return ExitCode::from(2);
-                }
-            }
-        } else if compatible {
-            println!("[OK] api-manifest: API compatible con el baseline");
-        } else {
-            println!("[FAIL] api-manifest: {} cambios detectados", changes.len());
-            for change in &changes {
-                println!("  - [{}] {}: {}", change.kind, change.path, change.detail);
             }
         }
-        return if compatible {
-            ExitCode::SUCCESS
-        } else {
-            ExitCode::FAILURE
-        };
+    } else if compatible {
+        println!("[OK] api-manifest: API compatible con el baseline");
+    } else {
+        println!("[FAIL] api-manifest: {} cambios detectados", changes.len());
+        for change in &changes {
+            println!("  - [{}] {}: {}", change.kind, change.path, change.detail);
+        }
     }
+    if compatible {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::FAILURE
+    }
+}
+
+/// Construye el reporte JSON de compatibilidad con el baseline.
+fn changes_report(changes: &[ApiChange], compatible: bool) -> Value {
+    json!({
+        "compatible": compatible,
+        "changes": changes
+            .iter()
+            .map(|change| json!({
+                "kind": change.kind,
+                "path": change.path,
+                "detail": change.detail,
+            }))
+            .collect::<Vec<_>>(),
+    })
+}
+
+/// Imprime el manifiesto JSON o un resumen legible.
+fn print_manifest_summary(root: &Path, current: &Value, json_output: bool) -> ExitCode {
     if json_output {
-        match manifest_json(&root) {
+        return match manifest_json(root) {
             Ok(text) => {
                 print!("{text}");
                 ExitCode::SUCCESS
@@ -543,22 +563,20 @@ pub fn run(args: Vec<String>) -> ExitCode {
                 eprintln!("[FAIL] xtask api-manifest: {error}");
                 ExitCode::from(2)
             }
-        }
-    } else {
-        let symbols = current
-            .get("symbols")
-            .and_then(Value::as_array)
-            .map_or(0, Vec::len);
-        let features = current
-            .get("features")
-            .and_then(Value::as_array)
-            .map_or(0, Vec::len);
-        println!(
-            "api-manifest: {} simbolos publicos, {} features, schema v{} (usa --json para el manifiesto)",
-            symbols, features, SCHEMA_VERSION
-        );
-        ExitCode::SUCCESS
+        };
     }
+    let symbols = current
+        .get("symbols")
+        .and_then(Value::as_array)
+        .map_or(0, Vec::len);
+    let features = current
+        .get("features")
+        .and_then(Value::as_array)
+        .map_or(0, Vec::len);
+    println!(
+        "api-manifest: {symbols} simbolos publicos, {features} features, schema v{SCHEMA_VERSION} (usa --json para el manifiesto)"
+    );
+    ExitCode::SUCCESS
 }
 
 #[cfg(test)]

@@ -410,8 +410,8 @@ quema del baseline de complejidad:
 
 | Tarea | Comando / cambio | Evidencia |
 |---|---|---|
-| Bloques duplicados | `cargo xtask check-duplication [--update]` | `duplication-baseline.txt`: 3 pares / 80 lineas congeladas |
-| Heuristico de closures en complejidad | `complexity.rs` | baseline 157 -> 147 funciones; 7 entradas menos por `||` de closure + 3 por helpers (`check_specs`, `check_architecture`, `check_size`) |
+| Bloques duplicados | `cargo xtask check-duplication [--update]` | `duplication-baseline.txt`: 3 pares (80 lineas) en la primera pasada; **0 pares** tras deduplicar `eval.rs`, unificar `topk`-`join` y factorizar wrappers FFI |
+| Heuristico de closures en complejidad | `complexity.rs` | baseline 157 -> **128** funciones (19 entradas: 7 por `\|\|` de closure + 3 por `check_specs`/`check_architecture`/`check_size` + 9 en `xtask` + 4 en `ruscadb`) |
 | Baseline de API publica | `api-baseline.json` + `cargo xtask api-manifest --check api-baseline.json` | cableado en `ci.yml` (job `architecture`), `release.yml`, `AGENTS.md`, `verification.md`, `release-checklist.md` |
 
 Decisiones de no duplicacion: `coverage_gate.py`/`branch_coverage_report.py`

@@ -95,12 +95,7 @@ struct FileMetrics {
 ///     [`HowError::Io`] si faltan o no se pueden leer los artefactos.
 pub fn render(root: &Path, filter: Option<&str>) -> Result<String, HowError> {
     let graph = parse_architecture(&root.join("architecture.toml")).map_err(HowError::Io)?;
-    match filter {
-        Some(name) if !graph.contains_key(name) => {
-            return Err(HowError::UnknownCrate(name.to_string()));
-        }
-        _ => {}
-    }
+    let names = selected_crates(&graph, filter)?;
     let specs = scan_specs(root)?;
     let baseline =
         guards::read_size_baseline(&root.join("size-baseline.txt")).map_err(HowError::Io)?;
@@ -108,45 +103,22 @@ pub fn render(root: &Path, filter: Option<&str>) -> Result<String, HowError> {
     let threshold =
         guards::size_threshold(&root.join("architecture.toml")).unwrap_or(DEFAULT_THRESHOLD);
     let consumers = reverse_edges(&graph);
-
+    let context = RenderContext {
+        root,
+        graph: &graph,
+        consumers: &consumers,
+        specs: &specs,
+        baseline: &baseline,
+        budget: &budget,
+        threshold,
+    };
     let mut output = String::new();
     push_header(&mut output, filter, graph.len());
     if filter.is_none() {
         push_graph_table(&mut output, &graph, &consumers);
     }
-    let names: Vec<&String> = match filter {
-        Some(name) => graph
-            .get_key_value(name)
-            .map(|(key, _)| vec![key])
-            .unwrap_or_default(),
-        None => graph.keys().collect(),
-    };
     for name in names {
-        let description = crate_description(root, name);
-        let files = measure_crate(root, name)?;
-        let deps = graph.get(name).cloned().unwrap_or_default();
-        let used_by = consumers.get(name).cloned().unwrap_or_default();
-        let owned_specs: Vec<&SpecMeta> = specs
-            .iter()
-            .filter(|spec| spec.crates.contains(name))
-            .collect();
-        let frozen: Vec<(&String, usize)> = baseline
-            .iter()
-            .filter(|(route, _)| route.starts_with(&format!("crates/{name}/")))
-            .map(|(route, lines)| (route, *lines))
-            .collect();
-        push_crate_section(
-            &mut output,
-            name,
-            &description,
-            &deps,
-            &used_by,
-            &owned_specs,
-            &files,
-            &frozen,
-            budget.get(name).copied().unwrap_or(0),
-            threshold,
-        );
+        render_crate(&context, name, &mut output)?;
     }
     Ok(output)
 }
@@ -197,6 +169,68 @@ fn cell(values: Option<&BTreeSet<String>>) -> String {
     }
 }
 
+/// Contexto compartido por el render de cada crate.
+struct RenderContext<'a> {
+    root: &'a Path,
+    graph: &'a BTreeMap<String, BTreeSet<String>>,
+    consumers: &'a BTreeMap<String, BTreeSet<String>>,
+    specs: &'a [SpecMeta],
+    baseline: &'a BTreeMap<String, usize>,
+    budget: &'a BTreeMap<String, usize>,
+    threshold: usize,
+}
+
+/// Devuelve las crates a listar y valida el filtro opcional.
+fn selected_crates<'a>(
+    graph: &'a BTreeMap<String, BTreeSet<String>>,
+    filter: Option<&str>,
+) -> Result<Vec<&'a String>, HowError> {
+    match filter {
+        Some(name) if !graph.contains_key(name) => Err(HowError::UnknownCrate(name.to_string())),
+        Some(name) => Ok(graph
+            .get_key_value(name)
+            .map(|(key, _)| vec![key])
+            .unwrap_or_default()),
+        None => Ok(graph.keys().collect()),
+    }
+}
+
+/// Renderiza la seccion de una crate dentro del mapa.
+fn render_crate(
+    context: &RenderContext<'_>,
+    name: &str,
+    output: &mut String,
+) -> Result<(), HowError> {
+    let description = crate_description(context.root, name);
+    let files = measure_crate(context.root, name)?;
+    let deps = context.graph.get(name).cloned().unwrap_or_default();
+    let used_by = context.consumers.get(name).cloned().unwrap_or_default();
+    let owned_specs: Vec<&SpecMeta> = context
+        .specs
+        .iter()
+        .filter(|spec| spec.crates.contains(name))
+        .collect();
+    let frozen: Vec<(&String, usize)> = context
+        .baseline
+        .iter()
+        .filter(|(route, _)| route.starts_with(&format!("crates/{name}/")))
+        .map(|(route, lines)| (route, *lines))
+        .collect();
+    push_crate_section(
+        output,
+        name,
+        &description,
+        &deps,
+        &used_by,
+        &owned_specs,
+        &files,
+        &frozen,
+        context.budget.get(name).copied().unwrap_or(0),
+        context.threshold,
+    );
+    Ok(())
+}
+
 /// Seccion de una crate.
 #[allow(clippy::too_many_arguments)]
 fn push_crate_section(
@@ -212,8 +246,22 @@ fn push_crate_section(
     threshold: usize,
 ) {
     output.push_str(&format!("## Crate `{name}`\n\n"));
+    push_crate_summary(output, description, deps, used_by, files);
+    push_crate_specs(output, specs);
+    push_crate_files(output, files);
+    push_crate_gotchas(output, frozen, unsafe_budget, threshold);
+}
+
+/// Resume descripcion, dependencias, consumidores y metricas de ficheros.
+fn push_crate_summary(
+    output: &mut String,
+    description: &str,
+    deps: &BTreeSet<String>,
+    used_by: &BTreeSet<String>,
+    files: &FileMetrics,
+) {
     output.push_str(&format!(
-        "**Resumen.** {} · {} ficheros · {} lineas · {} tests · integracion: {} ficheros.\n\n",
+        "**Resumen.** {} × {} ficheros × {} lineas × {} tests × integracion: {} ficheros.\n\n",
         description,
         files.files.len(),
         files.loc,
@@ -222,43 +270,57 @@ fn push_crate_section(
     ));
     output.push_str(&format!("**Depende de:** {}.\n\n", cell(Some(deps))));
     output.push_str(&format!("**Consumido por:** {}.\n\n", cell(Some(used_by))));
+}
 
+/// Lista las specs que declaran la crate (truncando si son muchas).
+fn push_crate_specs(output: &mut String, specs: &[&SpecMeta]) {
     if specs.is_empty() {
         output.push_str("**Specs:** ninguna la declara en `boundaries.crates`.\n\n");
-    } else {
-        let mut rendered: Vec<String> = specs
-            .iter()
-            .map(|spec| {
-                format!(
-                    "{} `{}` ({}, {})",
-                    spec.id, spec.feature, spec.status, spec.maturity
-                )
-            })
-            .collect();
-        if rendered.len() > SPECS_SHOWN {
-            let remaining = rendered.len() - SPECS_SHOWN;
-            rendered.truncate(SPECS_SHOWN);
-            rendered.push(format!("... y {remaining} mas"));
-        }
-        output.push_str(&format!("**Specs:** {}.\n\n", rendered.join("; ")));
+        return;
     }
+    let mut rendered: Vec<String> = specs
+        .iter()
+        .map(|spec| {
+            format!(
+                "{} `{}` ({}, {})",
+                spec.id, spec.feature, spec.status, spec.maturity
+            )
+        })
+        .collect();
+    if rendered.len() > SPECS_SHOWN {
+        let remaining = rendered.len() - SPECS_SHOWN;
+        rendered.truncate(SPECS_SHOWN);
+        rendered.push(format!("... y {remaining} mas"));
+    }
+    output.push_str(&format!("**Specs:** {}.\n\n", rendered.join("; ")));
+}
 
+/// Lista los ficheros de la crate con su numero de lineas.
+fn push_crate_files(output: &mut String, files: &FileMetrics) {
     output.push_str("**Donde vive:**\n\n");
     if files.files.is_empty() {
         output.push_str("- sin ficheros `.rs` en `src`\n\n");
-    } else {
-        for (route, lines) in files.files.iter().take(FILES_SHOWN) {
-            output.push_str(&format!("- `{route}` ({lines} lineas)\n"));
-        }
-        if files.files.len() > FILES_SHOWN {
-            output.push_str(&format!(
-                "- ... y {} ficheros mas\n",
-                files.files.len() - FILES_SHOWN
-            ));
-        }
-        output.push('\n');
+        return;
     }
+    for (route, lines) in files.files.iter().take(FILES_SHOWN) {
+        output.push_str(&format!("- `{route}` ({lines} lineas)\n"));
+    }
+    if files.files.len() > FILES_SHOWN {
+        output.push_str(&format!(
+            "- ... y {} ficheros mas\n",
+            files.files.len() - FILES_SHOWN
+        ));
+    }
+    output.push('\n');
+}
 
+/// Lista los gotchas de tamano congelado y presupuesto `unsafe`.
+fn push_crate_gotchas(
+    output: &mut String,
+    frozen: &[(&String, usize)],
+    unsafe_budget: usize,
+    threshold: usize,
+) {
     output.push_str("**Gotchas:**\n\n");
     if frozen.is_empty() {
         output.push_str(&format!(

@@ -1212,16 +1212,23 @@ impl Parser {
         if self.match_keyword(Keyword::Order) {
             spec.order_by = Some(self.parse_order_by()?);
         }
-        if self.match_word("rows") {
-            spec.frame = Some(self.parse_frame(FrameKind::Rows)?);
-        } else if self.match_word("range") {
-            spec.frame = Some(self.parse_frame(FrameKind::Range)?);
-        }
+        spec.frame = self.parse_optional_frame()?;
         self.expect_token(
             &Token::RParen,
             &format!("{EXPECTED_PREFIX}')' para cerrar OVER"),
         )?;
         Ok(spec)
+    }
+
+    /// Parsea un marco `ROWS`/`RANGE` opcional tras `OVER (...)`.
+    fn parse_optional_frame(&mut self) -> Result<Option<FrameSpec>, RuscaError> {
+        if self.match_word("rows") {
+            return Ok(Some(self.parse_frame(FrameKind::Rows)?));
+        }
+        if self.match_word("range") {
+            return Ok(Some(self.parse_frame(FrameKind::Range)?));
+        }
+        Ok(None)
     }
 
     /// Parsea el marco `[BETWEEN] <bound> [AND <bound>]`.

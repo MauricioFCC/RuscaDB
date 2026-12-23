@@ -40,12 +40,21 @@ impl Database {
         if insert.returning.is_none() {
             return Ok(vec![affected_row(ids.len() as i64)]);
         }
-        // `RETURNING` (SPEC-0102): relee las filas insertadas y las proyecta.
-        let table = Catalog::load(self)?.get(&insert.table)?.clone();
-        let projection = returning_projection(insert.returning.as_deref());
+        self.collect_returning_rows(&insert.table, insert.returning.as_deref(), &ids)
+    }
+
+    /// Relee las filas insertadas y las proyecta segun `RETURNING`.
+    fn collect_returning_rows(
+        &mut self,
+        table_name: &str,
+        columns: Option<&[String]>,
+        ids: &[RecordId],
+    ) -> Result<Vec<Row>, RuscaError> {
+        let table = Catalog::load(self)?.get(table_name)?.clone();
+        let projection = returning_projection(columns);
         let mut rows = Vec::with_capacity(ids.len());
         for id in ids {
-            if let Some(record) = self.get_record(&insert.table, &id)? {
+            if let Some(record) = self.get_record(table_name, id)? {
                 rows.push(project_row(&table, &projection, &record.scalars)?);
             }
         }

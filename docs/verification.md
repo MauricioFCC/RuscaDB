@@ -638,8 +638,11 @@ Verificación ejecutada en el worktree `feat/heavy-gaps` (Windows/MSVC):
 cargo fmt --all -- --check                              OK
 cargo clippy --workspace --all-targets --all-features -- -D warnings  OK
 cargo test -p xtask                                    66 unit + 37 integration, 0 fallos
-cargo xtask check-complexity                           147 funciones sobre umbral (157 -> 147)
-cargo xtask check-duplication                          3 pares duplicados / 80 lineas
+cargo test -p ruscadb --lib                          379 passed, 0 failed (53.7s)
+cargo test -p ruscadb-ffi -- --test-threads=1        25 passed, 0 failed (single-thread)
+cargo test -p ruscadb --test <11 targets dml/join/prepared/ts/executor>  OK
+cargo xtask check-complexity                           128 funciones sobre umbral (157 -> 128)
+cargo xtask check-duplication                          0 pares duplicados (3 -> 0)
 cargo xtask check-hygiene                              0 marcadores en 223 ficheros
 cargo xtask check-features                             77 features coherentes
 cargo xtask api-manifest --check api-baseline.json     API compatible con baseline

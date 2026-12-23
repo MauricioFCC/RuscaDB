@@ -97,24 +97,8 @@ pub fn check_unsafe(root: &Path) -> Result<(), String> {
             continue;
         }
         let limit = budget.get(&name).copied().unwrap_or(0);
-        let mut usages = Vec::new();
-        collect_rs(&src, &mut usages)?;
-        let mut hits = Vec::new();
-        for file in usages {
-            let text = fs::read_to_string(&file).map_err(|e| e.to_string())?;
-            for line in unsafe_lines(&text) {
-                hits.push((file.clone(), line));
-            }
-        }
-        if hits.len() > limit {
-            for (file, line) in hits {
-                let relative = file.strip_prefix(root).unwrap_or(&file);
-                errors.push(format!(
-                    "{}:{line}: uso de unsafe (presupuesto de '{name}' = {limit})",
-                    relative.display()
-                ));
-            }
-        }
+        let hits = crate_unsafe_hits(root, &name, &src, limit)?;
+        errors.extend(hits);
     }
 
     if errors.is_empty() {
@@ -123,6 +107,37 @@ pub fn check_unsafe(root: &Path) -> Result<(), String> {
     } else {
         Err(errors.join("\n  - "))
     }
+}
+
+/// Recolecta lineas con `unsafe` de una crate y falla si superan `limit`.
+fn crate_unsafe_hits(
+    root: &Path,
+    name: &str,
+    src: &Path,
+    limit: usize,
+) -> Result<Vec<String>, String> {
+    let mut usages = Vec::new();
+    collect_rs(src, &mut usages)?;
+    let mut hits = Vec::new();
+    for file in usages {
+        let text = fs::read_to_string(&file).map_err(|e| e.to_string())?;
+        for line in unsafe_lines(&text) {
+            hits.push((file.clone(), line));
+        }
+    }
+    if hits.len() <= limit {
+        return Ok(Vec::new());
+    }
+    Ok(hits
+        .into_iter()
+        .map(|(file, line)| {
+            let relative = file.strip_prefix(root).unwrap_or(&file);
+            format!(
+                "{}:{line}: uso de unsafe (presupuesto de '{name}' = {limit})",
+                relative.display()
+            )
+        })
+        .collect())
 }
 
 /// Guard de tamaño de archivo (SPEC-0214): congela la cola y solo baja.
@@ -438,41 +453,20 @@ pub fn mutation_score(paths: &[PathBuf], threshold: f64, allow_empty: bool) -> R
     let mut timeout = 0usize;
     let mut unviable = 0usize;
     for path in paths {
-        let text = fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
-        let value: serde_json::Value =
-            serde_json::from_str(&text).map_err(|e| format!("{}: {e}", path.display()))?;
-        let outcomes = value
-            .get("outcomes")
-            .and_then(serde_json::Value::as_array)
-            .or_else(|| value.as_array())
-            .ok_or_else(|| format!("{}: falta 'outcomes'", path.display()))?;
-        let mut file_caught = 0;
-        let mut file_missed = 0;
-        let mut file_timeout = 0;
-        for outcome in outcomes {
-            match outcome.get("summary").and_then(serde_json::Value::as_str) {
-                Some("CaughtMutant") => {
-                    caught += 1;
-                    file_caught += 1;
-                }
-                Some("MissedMutant") => {
-                    missed += 1;
-                    file_missed += 1;
-                }
-                Some("Timeout") => {
-                    timeout += 1;
-                    file_timeout += 1;
-                }
-                Some("Unviable") => unviable += 1,
-                _ => {}
-            }
-        }
-        let evaluated = file_caught + file_missed + file_timeout;
+        let counts = outcome_counts(path)?;
+        caught += counts.caught;
+        missed += counts.missed;
+        timeout += counts.timeout;
+        unviable += counts.unviable;
+        let evaluated = counts.caught + counts.missed + counts.timeout;
         if evaluated > 0 {
             println!(
-                "[shard] {}: MS={:.2}% (caught={file_caught}, missed={file_missed}, timeout={file_timeout})",
+                "[shard] {}: MS={:.2}% (caught={}, missed={}, timeout={})",
                 path.display(),
-                100.0 * (file_caught + file_timeout) as f64 / evaluated as f64
+                100.0 * (counts.caught + counts.timeout) as f64 / evaluated as f64,
+                counts.caught,
+                counts.missed,
+                counts.timeout
             );
         }
     }
@@ -496,10 +490,60 @@ pub fn mutation_score(paths: &[PathBuf], threshold: f64, allow_empty: bool) -> R
     }
 }
 
+/// Contadores de outcomes de un `outcomes.json` de cargo-mutants.
+#[derive(Default, Clone, Copy)]
+struct OutcomeCounts {
+    caught: usize,
+    missed: usize,
+    timeout: usize,
+    unviable: usize,
+}
+
+/// Lee y agrega los `summary` de un `outcomes.json`.
+fn outcome_counts(path: &Path) -> Result<OutcomeCounts, String> {
+    let text = fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    let value: serde_json::Value =
+        serde_json::from_str(&text).map_err(|e| format!("{}: {e}", path.display()))?;
+    let outcomes = value
+        .get("outcomes")
+        .and_then(serde_json::Value::as_array)
+        .or_else(|| value.as_array())
+        .ok_or_else(|| format!("{}: falta 'outcomes'", path.display()))?;
+    let mut counts = OutcomeCounts::default();
+    for outcome in outcomes {
+        match outcome.get("summary").and_then(serde_json::Value::as_str) {
+            Some("CaughtMutant") => counts.caught += 1,
+            Some("MissedMutant") => counts.missed += 1,
+            Some("Timeout") => counts.timeout += 1,
+            Some("Unviable") => counts.unviable += 1,
+            _ => {}
+        }
+    }
+    Ok(counts)
+}
+
 /// Valida mensajes Conventional Commits (SPEC-0089).
 ///
 /// Acepta `--range A..B`, `--file ruta` o `--message texto`.
 pub fn check_commits(args: &[String]) -> Result<(), String> {
+    let subjects = collect_commit_subjects(args)?;
+    if subjects.is_empty() {
+        return Err("sin mensajes que revisar (rango/fichero vacio)".to_string());
+    }
+    let offenders = commit_offenders(&subjects);
+    if offenders.is_empty() {
+        println!(
+            "check_commits: OK ({} mensaje(s) Conventional Commits)",
+            subjects.len()
+        );
+        Ok(())
+    } else {
+        Err(offenders.join("\n  - "))
+    }
+}
+
+/// Recolecta mensajes de commit desde `--range`, `--file` o `--message`.
+fn collect_commit_subjects(args: &[String]) -> Result<Vec<String>, String> {
     let mut subjects = Vec::new();
     let mut index = 0;
     while index < args.len() {
@@ -509,35 +553,14 @@ pub fn check_commits(args: &[String]) -> Result<(), String> {
                 let Some(range) = args.get(index) else {
                     return Err("uso: --range A..B".to_string());
                 };
-                let output = Command::new("git")
-                    .args(["log", "--no-merges", "--format=%s", range])
-                    .output()
-                    .map_err(|e| format!("git log: {e}"))?;
-                if !output.status.success() {
-                    return Err(format!(
-                        "no se pudo leer el rango '{range}': {}",
-                        String::from_utf8_lossy(&output.stderr).trim()
-                    ));
-                }
-                subjects.extend(
-                    String::from_utf8_lossy(&output.stdout)
-                        .lines()
-                        .filter(|line| !line.trim().is_empty())
-                        .map(str::to_string),
-                );
+                subjects.extend(git_log_subjects(range)?);
             }
             "--file" => {
                 index += 1;
                 let Some(file) = args.get(index) else {
                     return Err("uso: --file ruta".to_string());
                 };
-                let text = fs::read_to_string(file).map_err(|e| format!("{file}: {e}"))?;
-                subjects.extend(
-                    text.lines()
-                        .map(str::trim)
-                        .filter(|line| !line.is_empty() && !line.starts_with('#'))
-                        .map(str::to_string),
-                );
+                subjects.extend(file_subjects(file)?);
             }
             "--message" => {
                 index += 1;
@@ -550,16 +573,47 @@ pub fn check_commits(args: &[String]) -> Result<(), String> {
         }
         index += 1;
     }
-    if subjects.is_empty() {
-        return Err("sin mensajes que revisar (rango/fichero vacio)".to_string());
-    }
+    Ok(subjects)
+}
 
+/// Lee los asuntos de `git log --no-merges --format=%s <range>`.
+fn git_log_subjects(range: &str) -> Result<Vec<String>, String> {
+    let output = Command::new("git")
+        .args(["log", "--no-merges", "--format=%s", range])
+        .output()
+        .map_err(|e| format!("git log: {e}"))?;
+    if !output.status.success() {
+        return Err(format!(
+            "no se pudo leer el rango '{range}': {}",
+            String::from_utf8_lossy(&output.stderr).trim()
+        ));
+    }
+    Ok(String::from_utf8_lossy(&output.stdout)
+        .lines()
+        .filter(|line| !line.trim().is_empty())
+        .map(str::to_string)
+        .collect())
+}
+
+/// Lee asuntos desde un fichero (una linea por mensaje, `#` ignorado).
+fn file_subjects(file: &str) -> Result<Vec<String>, String> {
+    let text = fs::read_to_string(file).map_err(|e| format!("{file}: {e}"))?;
+    Ok(text
+        .lines()
+        .map(str::trim)
+        .filter(|line| !line.is_empty() && !line.starts_with('#'))
+        .map(str::to_string)
+        .collect())
+}
+
+/// Devuelve los mensajes que incumplen Conventional Commits.
+fn commit_offenders(subjects: &[String]) -> Vec<String> {
     let allowed = [
         "build", "chore", "ci", "docs", "feat", "fix", "perf", "refactor", "revert", "style",
         "test",
     ];
     let mut offenders = Vec::new();
-    for subject in &subjects {
+    for subject in subjects {
         if subject.starts_with("Merge ") || subject.starts_with("Revert \"") {
             continue;
         }
@@ -576,15 +630,7 @@ pub fn check_commits(args: &[String]) -> Result<(), String> {
             offenders.push(format!("{subject:?}: tipo '{kind}' no permitido"));
         }
     }
-    if offenders.is_empty() {
-        println!(
-            "check_commits: OK ({} mensaje(s) Conventional Commits)",
-            subjects.len()
-        );
-        Ok(())
-    } else {
-        Err(offenders.join("\n  - "))
-    }
+    offenders
 }
 
 /// Valida el CHANGELOG (Keep a Changelog) y opcionalmente extrae notas.
@@ -662,10 +708,6 @@ fn has_content(body: &str) -> bool {
 /// madurez declarada y marcadores reales de `todo!`/`unimplemented!`.
 pub fn audit(root: &Path) -> Result<(), String> {
     let mut missing = Vec::new();
-    let mut ac_total = 0usize;
-    let mut status: BTreeMap<String, usize> = BTreeMap::new();
-    let mut maturity: BTreeMap<String, usize> = BTreeMap::new();
-
     let mut rust = String::new();
     let mut files = Vec::new();
     collect_rs(&root.join("crates"), &mut files)?;
@@ -673,26 +715,47 @@ pub fn audit(root: &Path) -> Result<(), String> {
         rust.push_str(&fs::read_to_string(file).unwrap_or_default());
         rust.push('\n');
     }
+    let summary = audit_specs(root, &rust, &mut missing)?;
+    missing.extend(scan_forbidden_markers(root, &files));
 
-    let mut entries: Vec<_> = fs::read_dir(root.join("specs"))
-        .map_err(|e| e.to_string())?
-        .filter_map(Result::ok)
-        .collect();
-    entries.sort_by_key(|entry| entry.file_name());
-    for entry in entries {
-        let file = entry.file_name().to_string_lossy().into_owned();
-        if !file.ends_with(".md") || file.starts_with('_') {
-            continue;
-        }
-        let text = fs::read_to_string(entry.path()).map_err(|e| e.to_string())?;
-        let Some(header) = frontmatter(&text) else {
+    println!(
+        "[audit] {} ACs; status={:?}; maturity={:?}",
+        summary.ac_total, summary.status, summary.maturity
+    );
+    if missing.is_empty() {
+        println!("[OK] audit: 0 ACs sin test, 0 todo!/unimplemented!");
+        Ok(())
+    } else {
+        Err(missing.join("\n  - "))
+    }
+}
+
+/// Resumen agregado de specs para `audit`.
+struct AuditSummary {
+    ac_total: usize,
+    status: BTreeMap<String, usize>,
+    maturity: BTreeMap<String, usize>,
+}
+
+/// Recorre las specs y acumula ACs, estados, madurez y tests ausentes.
+fn audit_specs(root: &Path, rust: &str, missing: &mut Vec<String>) -> Result<AuditSummary, String> {
+    let mut summary = AuditSummary {
+        ac_total: 0,
+        status: BTreeMap::new(),
+        maturity: BTreeMap::new(),
+    };
+    for (file, header) in spec_headers(root)? {
+        let Some(header) = header else {
             continue;
         };
         let spec_status = field(&header, "status");
-        *status.entry(spec_status.clone()).or_default() += 1;
-        *maturity.entry(field(&header, "maturity")).or_default() += 1;
+        *summary.status.entry(spec_status.clone()).or_default() += 1;
+        *summary
+            .maturity
+            .entry(field(&header, "maturity"))
+            .or_default() += 1;
         let acs = declared_acs(&header);
-        ac_total += acs.len();
+        summary.ac_total += acs.len();
         for test in declared_tests(&header) {
             if spec_status == "implemented" && !rust.contains(&format!("fn {test}")) {
                 missing.push(format!("{file}: test '{test}' no existe"));
@@ -702,16 +765,7 @@ pub fn audit(root: &Path) -> Result<(), String> {
             missing.push(format!("{file}: implemented sin ACs"));
         }
     }
-
-    missing.extend(scan_forbidden_markers(root, &files));
-
-    println!("[audit] {ac_total} ACs; status={status:?}; maturity={maturity:?}");
-    if missing.is_empty() {
-        println!("[OK] audit: 0 ACs sin test, 0 todo!/unimplemented!");
-        Ok(())
-    } else {
-        Err(missing.join("\n  - "))
-    }
+    Ok(summary)
 }
 
 /// Busca `todo!`/`unimplemented!` reales (fuera de strings y comentarios).

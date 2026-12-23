@@ -152,17 +152,21 @@ fn is_simple_statement(statement: &Statement) -> bool {
 
 /// `SELECT` sin cláusulas que exijan reescribir nodos no-Expr.
 fn is_simple_select(select: &Select) -> bool {
-    select.join.is_none()
-        && select.from_derived.is_none()
-        && select.knn.is_none()
-        && select.traverse.is_none()
-        && select.order_by.is_none()
-        && select.windows.is_empty()
-        && select.expressions.is_empty()
-        && select.paths.is_empty()
-        && select.aggregates.is_empty()
-        && select.group_by.is_empty()
-        && select.having.is_empty()
+    [
+        select.join.is_none(),
+        select.from_derived.is_none(),
+        select.knn.is_none(),
+        select.traverse.is_none(),
+        select.order_by.is_none(),
+        select.windows.is_empty(),
+        select.expressions.is_empty(),
+        select.paths.is_empty(),
+        select.aggregates.is_empty(),
+        select.group_by.is_empty(),
+        select.having.is_empty(),
+    ]
+    .into_iter()
+    .all(|simple| simple)
 }
 
 /// Sustituye parámetros en los nodos `Expr` de la sentencia.

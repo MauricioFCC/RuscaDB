@@ -247,27 +247,8 @@ pub(crate) fn eval_truth(expression: &Expr, record: &Record) -> Result<Truth, Ru
             negated,
         } => {
             let value = eval_operand(expr, record)?;
-            let mut unknown = value == ScalarValue::Null;
-            let mut found = false;
-            for item in list {
-                let candidate = eval_operand(item, record)?;
-                match compare_values(CompareOp::Eq, &value, &candidate)? {
-                    Truth::True => {
-                        found = true;
-                        break;
-                    }
-                    Truth::Unknown => unknown = true,
-                    Truth::False => {}
-                }
-            }
-            let truth = if found {
-                Truth::True
-            } else if unknown {
-                Truth::Unknown
-            } else {
-                Truth::False
-            };
-            Ok(if *negated { truth.negate() } else { truth })
+            let truth = eval_in_list(&value, list, *negated, |item| eval_operand(item, record))?;
+            Ok(truth)
         }
         Expr::Between {
             expr,
@@ -436,27 +417,8 @@ pub(crate) fn eval_scalar(
             negated,
         } => {
             let value = eval_scalar(expr, scalars)?;
-            let mut unknown = value == ScalarValue::Null;
-            let mut found = false;
-            for item in list {
-                let candidate = eval_scalar(item, scalars)?;
-                match compare_values(CompareOp::Eq, &value, &candidate)? {
-                    Truth::True => {
-                        found = true;
-                        break;
-                    }
-                    Truth::Unknown => unknown = true,
-                    Truth::False => {}
-                }
-            }
-            let truth = if found {
-                Truth::True
-            } else if unknown {
-                Truth::Unknown
-            } else {
-                Truth::False
-            };
-            Ok(truth_scalar(if *negated { truth.negate() } else { truth }))
+            let truth = eval_in_list(&value, list, *negated, |item| eval_scalar(item, scalars))?;
+            Ok(truth_scalar(truth))
         }
         Expr::Between {
             expr,
@@ -702,6 +664,38 @@ pub(crate) fn compare_values(
     };
     Ok(if truth { Truth::True } else { Truth::False })
 }
+
+/// Evalua `expr [NOT] IN (list)` con semantica 3VL y una funcion de evaluacion
+/// por item (compartida por `eval_truth` y `eval_scalar`).
+fn eval_in_list(
+    value: &ScalarValue,
+    list: &[Expr],
+    negated: bool,
+    mut evaluate: impl FnMut(&Expr) -> Result<ScalarValue, RuscaError>,
+) -> Result<Truth, RuscaError> {
+    let mut unknown = value == &ScalarValue::Null;
+    let mut found = false;
+    for item in list {
+        let candidate = evaluate(item)?;
+        match compare_values(CompareOp::Eq, value, &candidate)? {
+            Truth::True => {
+                found = true;
+                break;
+            }
+            Truth::Unknown => unknown = true,
+            Truth::False => {}
+        }
+    }
+    let truth = if found {
+        Truth::True
+    } else if unknown {
+        Truth::Unknown
+    } else {
+        Truth::False
+    };
+    Ok(if negated { truth.negate() } else { truth })
+}
+
 /// Ordena dos valores no nulos del mismo dominio.
 pub(crate) fn order_values(
     left: &ScalarValue,

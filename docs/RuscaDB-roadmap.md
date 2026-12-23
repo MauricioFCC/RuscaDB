@@ -1263,11 +1263,11 @@ con tests de aceptacion que verifican comportamiento (no solo la firma):
 ## Ola 24 - Seguimiento del guardian xtask (2026-12-23, SPEC-0263)
 
 - **Duplicacion**: `cargo xtask check-duplication [--update]` con ventana de
-  12 lineas normalizadas, baseline `duplication-baseline.txt` (3 pares / 80
-  lineas) solo-baja.
+  12 lineas normalizadas, baseline `duplication-baseline.txt` (0 pares tras
+  deduplicar `eval.rs`, unificar `topk`-`join` y factorizar wrappers FFI).
 - **Complejidad**: el escaner distingue `||` de closure vacia; baseline
-  157 -> 147 tras extraer helpers en `check_specs`, `check_architecture` y
-  `check_size`.
+  157 -> 128 funciones (19 entradas cerradas: helpers en `xtask`, `eval.rs`,
+  `ts_api`, `dml`, `prepared_api`, `parser` y refactors de `guards`/`main`).
 - **API publica**: `api-baseline.json` y
   `cargo xtask api-manifest --check api-baseline.json` en T1/release/docs.
 - **Decisiones**: coverage/branch y cargo-deny siguen en sus jobs de CI ya
