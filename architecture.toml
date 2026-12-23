@@ -39,3 +39,11 @@
 # `size-baseline.txt` (solo baja). Bajarlo es una decisión explícita.
 [size]
 threshold = 800
+
+# Ratchet de complejidad por funcion (SPEC-0262, FF-06). `cargo xtask
+# check-complexity` mide lineas y complejidad ciclomatica simple en produccion;
+# las funciones que superan el umbral se congelan en `complexity-baseline.txt`
+# (solo baja).
+[complexity]
+max_lines = 60
+max_cyclomatic = 10

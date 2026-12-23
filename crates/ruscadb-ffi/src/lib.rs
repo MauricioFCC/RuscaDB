@@ -1285,8 +1285,8 @@ fn parse_scalar(v: &serde_json::Value) -> Option<ruscadb::ScalarValue> {
         serde_json::Value::Null => Some(ruscadb::ScalarValue::Null),
         serde_json::Value::Bool(b) => Some(ruscadb::ScalarValue::Bool(*b)),
         serde_json::Value::Number(n) => {
-            if n.is_i64() {
-                Some(ruscadb::ScalarValue::Int(n.as_i64().unwrap()))
+            if let Some(value) = n.as_i64() {
+                Some(ruscadb::ScalarValue::Int(value))
             } else {
                 Some(ruscadb::ScalarValue::Float(n.as_f64().unwrap_or(0.0)))
             }

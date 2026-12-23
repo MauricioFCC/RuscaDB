@@ -4,7 +4,7 @@
 >
 > **Licencia**: Apache-2.0. **MSRV**: Rust 1.89. **Edición**: 2024.
 >
-> **Estado**: 0.1.0, en desarrollo activo. 870 AC trazados, gates T1 verdes. Madurez por modulo: ver `docs/RuscaDB-gap-register.md`.
+> **Estado**: 0.1.0, en desarrollo activo. 875 AC trazados, gates T1 verdes. Madurez por modulo: ver `docs/RuscaDB-gap-register.md`.
 
 RuscaDB es una **base de datos embebida, multi-modelo y multimodal** escrita en
 Rust. Corre **en proceso** (sin servidor, sin red, sin daemon) y almacena datos
@@ -338,7 +338,7 @@ cargo install --git https://github.com/MauricioFCC/RuscaDB --package ruscadb-cli
 - **T2** (LLM-judge): Spec Fidelity ≥ 0.90.
 - **Mutation score**: ≥70% merge, ≥85% nightly.
 - **Cobertura**: core ≥80% líneas, ≥70% ramas.
-- **870 AC trazados** (`cargo xtask trace`).
+- **875 AC trazados** (`cargo xtask trace`).
 - **0 ciclos de dependencia**, **0 aristas prohibidas**.
 
 ---

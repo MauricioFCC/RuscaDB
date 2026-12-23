@@ -12,6 +12,12 @@
 //!   (puerta T2 v0, SPEC-0061; sin el path lee stdin).
 //! - `red <spec>`: gate RED-first (SPEC-0094) para specs `planned`/`draft`:
 //!   exige que los tests citados por sus ACs fallen antes de implementar.
+//! - `check-complexity [--update]`: ratchet de lineas/complejidad por funcion
+//!   (SPEC-0262); congela las que superan `[complexity]` y solo baja.
+//! - `check-hygiene`: prohibe `unwrap`/`expect`/`panic!`/`todo!`/`dbg!` en
+//!   produccion (SPEC-0262).
+//! - `check-features`: valida `FEATURES` frente a `[features]` de `ruscadb`
+//!   (SPEC-0262).
 //! - `check-size [--update]`: ratchet de tamaño por fichero (SPEC-0214);
 //!   congela los `.rs` sobre el umbral de `architecture.toml` y solo baja.
 //! - `gc [--apply] [--all] [--max-age-hours N] [--json] [--root DIR]`:
@@ -25,12 +31,16 @@
 
 mod api_manifest;
 mod bench;
+mod complexity;
+mod features;
 mod gc;
 mod graph;
 mod guards;
 mod how;
+mod hygiene;
 mod judge;
 mod red;
+mod source;
 mod trace;
 
 use std::fs;
@@ -48,6 +58,9 @@ fn main() -> ExitCode {
         "check-architecture" => guard_cmd(guards::check_architecture),
         "check-size" => size_cmd(args.collect()),
         "check-unsafe" => guard_cmd(guards::check_unsafe),
+        "check-complexity" => complexity_cmd(args.collect()),
+        "check-hygiene" => guard_cmd(hygiene::check_hygiene),
+        "check-features" => guard_cmd(features::check_features),
         "check-specs" => guard_cmd(guards::check_specs),
         "gen-specs-index" => guard_cmd(guards::gen_specs_index),
         "mutation-score" => mutation_score_cmd(args.collect()),
@@ -61,7 +74,8 @@ fn main() -> ExitCode {
         other => {
             eprintln!(
                 "comando desconocido: {other} (disponibles: trace, contract, judge, red, \
-                 check-architecture, check-size, check-unsafe, check-specs, gen-specs-index, \
+                 check-architecture, check-size, check-unsafe, check-complexity, check-hygiene, \
+                 check-features, check-specs, gen-specs-index, \
                  mutation-score, check-commits, check-changelog, audit, gc, how, api-manifest, bench-gate)"
             );
             ExitCode::FAILURE
@@ -88,6 +102,33 @@ fn size_cmd(args: Vec<String>) -> ExitCode {
         return ExitCode::from(2);
     };
     match guards::check_size(&root, update) {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(detail) => {
+            eprintln!("[FAIL] {detail}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+/// `check-complexity [--update]`: ratchet de complejidad por funcion (SPEC-0262).
+fn complexity_cmd(args: Vec<String>) -> ExitCode {
+    let mut update = false;
+    for arg in args {
+        match arg.as_str() {
+            "--update" => update = true,
+            other => {
+                eprintln!(
+                    "uso: cargo xtask check-complexity [--update] (argumento desconocido: {other})"
+                );
+                return ExitCode::from(2);
+            }
+        }
+    }
+    let Some(root) = workspace_root() else {
+        eprintln!("[FAIL] xtask check-complexity: no se pudo determinar la raiz del workspace");
+        return ExitCode::from(2);
+    };
+    match complexity::check_complexity(&root, update) {
         Ok(()) => ExitCode::SUCCESS,
         Err(detail) => {
             eprintln!("[FAIL] {detail}");

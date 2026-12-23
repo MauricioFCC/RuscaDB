@@ -49,6 +49,9 @@ jobs:
       - name: Guards de arquitectura y config de CI
         run: |
           cargo xtask check-architecture
+          cargo xtask check-complexity
+          cargo xtask check-hygiene
+          cargo xtask check-features
           python scripts/check_ci_config.py
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2

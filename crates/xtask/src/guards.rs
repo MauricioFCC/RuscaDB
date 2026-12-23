@@ -620,8 +620,8 @@ pub fn audit(root: &Path) -> Result<(), String> {
     let mut rust = String::new();
     let mut files = Vec::new();
     collect_rs(&root.join("crates"), &mut files)?;
-    for file in files {
-        rust.push_str(&fs::read_to_string(&file).unwrap_or_default());
+    for file in &files {
+        rust.push_str(&fs::read_to_string(file).unwrap_or_default());
         rust.push('\n');
     }
 
@@ -654,19 +654,7 @@ pub fn audit(root: &Path) -> Result<(), String> {
         }
     }
 
-    let real_markers = ["todo!(", "unimplemented!("];
-    for (index, line) in rust.lines().enumerate() {
-        let trimmed = line.trim_start();
-        if trimmed.starts_with("//") || line.contains('"') {
-            continue;
-        }
-        if real_markers.iter().any(|marker| line.contains(marker)) {
-            missing.push(format!(
-                "codigo: marcador sin implementar en linea {}",
-                index + 1
-            ));
-        }
-    }
+    missing.extend(scan_forbidden_markers(root, &files));
 
     println!("[audit] {ac_total} ACs; status={status:?}; maturity={maturity:?}");
     if missing.is_empty() {
@@ -675,6 +663,30 @@ pub fn audit(root: &Path) -> Result<(), String> {
     } else {
         Err(missing.join("\n  - "))
     }
+}
+
+/// Busca `todo!`/`unimplemented!` reales (fuera de strings y comentarios).
+fn scan_forbidden_markers(root: &Path, files: &[PathBuf]) -> Vec<String> {
+    let markers = ["todo!(", "unimplemented!("];
+    let mut hits = Vec::new();
+    for file in files {
+        let text = fs::read_to_string(file).unwrap_or_default();
+        let sanitized = crate::source::strip_comments_and_strings(&text);
+        let relative = file
+            .strip_prefix(root)
+            .unwrap_or(file)
+            .to_string_lossy()
+            .replace('\\', "/");
+        for (index, line) in sanitized.lines().enumerate() {
+            if markers.iter().any(|marker| line.contains(marker)) {
+                hits.push(format!(
+                    "{relative}:{}: marcador sin implementar (todo!/unimplemented!)",
+                    index + 1
+                ));
+            }
+        }
+    }
+    hits
 }
 
 fn declared_tests(header: &str) -> Vec<String> {
@@ -713,7 +725,7 @@ pub(crate) fn parse_budget(path: &Path) -> Result<BTreeMap<String, usize>, Strin
     Ok(budget)
 }
 
-fn collect_rs(dir: &Path, out: &mut Vec<PathBuf>) -> Result<(), String> {
+pub(crate) fn collect_rs(dir: &Path, out: &mut Vec<PathBuf>) -> Result<(), String> {
     for entry in fs::read_dir(dir).map_err(|e| e.to_string())? {
         let entry = entry.map_err(|e| e.to_string())?;
         let path = entry.path();
@@ -728,64 +740,7 @@ fn collect_rs(dir: &Path, out: &mut Vec<PathBuf>) -> Result<(), String> {
 }
 
 fn unsafe_lines(source: &str) -> Vec<usize> {
-    let mut clean = String::with_capacity(source.len());
-    let mut chars = source.chars().peekable();
-    let mut in_block = false;
-    let mut in_string = false;
-    while let Some(ch) = chars.next() {
-        if in_block {
-            if ch == '*' && chars.peek() == Some(&'/') {
-                chars.next();
-                in_block = false;
-            }
-            clean.push(' ');
-            continue;
-        }
-        if in_string {
-            if ch == '\\' {
-                chars.next();
-            } else if ch == '"' {
-                in_string = false;
-            }
-            clean.push(' ');
-            continue;
-        }
-        // Literal de carácter (`'"'`, `'/'`, `'\n'`): no abre una cadena.
-        if ch == '\'' {
-            let mut lookahead = chars.clone();
-            let next = lookahead.next();
-            let next2 = lookahead.next();
-            if next == Some('\\') {
-                chars.next();
-                chars.next();
-                if chars.peek() == Some(&'\'') {
-                    chars.next();
-                }
-                clean.push(' ');
-                continue;
-            }
-            if next.is_some() && next2 == Some('\'') {
-                chars.next();
-                chars.next();
-                clean.push(' ');
-                continue;
-            }
-        }
-        if ch == '"' {
-            in_string = true;
-            clean.push(' ');
-        } else if ch == '/' && chars.peek() == Some(&'/') {
-            while chars.next().is_some_and(|next| next != '\n') {}
-            clean.push('\n');
-        } else if ch == '/' && chars.peek() == Some(&'*') {
-            chars.next();
-            in_block = true;
-            clean.push(' ');
-        } else {
-            clean.push(ch);
-        }
-    }
-    clean
+    crate::source::strip_comments_and_strings(source)
         .lines()
         .enumerate()
         .filter(|(_, line)| {

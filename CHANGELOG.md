@@ -28,8 +28,24 @@ proyecto se adhiere a [Semantic Versioning](https://semver.org/lang/es/).
 
 ### Added
 
+- **SPEC-0262 (2026-12-23)**: `xtask` como guardian de calidad y trinquete.
+  - `cargo xtask check-complexity [--update]`: mide lineas y complejidad
+    ciclomatica simple por funcion de produccion, umbrales `[complexity]` de
+    `architecture.toml` (60/10) y `complexity-baseline.txt` (solo baja; 157
+    funciones congeladas, 0 nuevas).
+  - `cargo xtask check-hygiene`: prohibe `unwrap`/`expect`/`panic!`/`todo!`/
+    `unimplemented!`/`dbg!` en produccion (ignora `#[cfg(test)]` y ficheros de
+    test); se corrige el unico hit real en `ruscadb-ffi`.
+  - `cargo xtask check-features`: valida `FEATURES` (77) contra `[features]`,
+    sin duplicados y con `default`/implicaciones existentes.
+  - Lints de workspace a `deny` (`missing_docs`, `unwrap_used`, `expect_used`)
+    y cableado en `ci.yml` (job `architecture`), `release.yml`, `AGENTS.md`,
+    `docs/verification.md` y `docs/release-checklist.md`.
+  - `crates/xtask/src/source.rs` (saneado de comentarios/strings/`cfg(test)`),
+    `crates/xtask/tests/guardians.rs` y ACs `test_ac_0262_01..05`. Research:
+    `docs/research/frontier-2026-12-23-xtask-quality-ratchets.md`.
 - **SPEC-0253..0260 (2026-12-22)**: 8 specs nuevas implementadas y trazadas
-  (23 ACs, 256 specs / 870 ACs):
+  (23 ACs, 257 specs / 875 ACs):
   - SPEC-0253 `columnar_export`: `Database::export_arrow_ipc` (stream Arrow IPC
     determinista por lotes de 1024, NULL y tipos preservados).
   - SPEC-0254 `columnar_projection`: `ArrowColumnarTable::project`/`filter` no

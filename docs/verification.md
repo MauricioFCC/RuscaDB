@@ -31,6 +31,9 @@ cargo test --workspace --all-features --locked
 cargo xtask check-architecture   # hexagonal: 0 ciclos, 0 aristas prohibidas
 cargo xtask check-size      # ratchet de tamaño por fichero (solo baja)
 cargo xtask check-unsafe    # política de unsafe y presupuestos
+cargo xtask check-complexity # ratchet de complejidad por función (stdlib)
+cargo xtask check-hygiene   # unwrap/expect/panic/todo/dbg fuera de cfg(test)
+cargo xtask check-features  # FEATURES ↔ [features] de ruscadb
 
 # 4) Trazabilidad SDD (spec -> test)
 cargo xtask check-specs   # frontmatter, ids unicos, status/maturity
@@ -51,7 +54,7 @@ cargo audit               # RustSec advisories
 de SPEC-0060, OFF por defecto, ADR-013): CI la compila una vez y la amortiza
 con rust-cache; el árbol normal no la incluye (AC-0060-03).
 
-Estado de referencia (actualizado 2026-12-16): **256 specs implementadas, 870 AC trazados** (`cargo xtask trace`), **suite completa**
+Estado de referencia (actualizado 2026-12-16): **257 specs implementadas, 875 AC trazados** (`cargo xtask trace`), **suite completa**
 ejecutada en CI (`cargo test --workspace --all-features`).
 Madurez por spec: `docs/specs-index.md` y `docs/RuscaDB-gap-register.md`.
 
@@ -505,8 +508,8 @@ cargo test --workspace --all-features -j 2   241 suites, 1358 tests, 0 fallos, 1
 cargo clippy --workspace --all-targets --all-features -- -D warnings   OK
 cargo fmt --all -- --check                    OK
 cargo xtask audit                             0 ACs sin test, 0 todo!/unimplemented!
-cargo xtask check-specs                       256 specs (256 impl, 0 proposed, 0 accepted)
-cargo xtask trace                             870 AC
+cargo xtask check-specs                       257 specs (257 impl, 0 proposed, 0 accepted)
+cargo xtask trace                             875 AC
 cargo test -p ruscadb --test cursor           3/3 AC-0217 verdes
 cargo test -p ruscadb-vector                  20/20 (4 AC-0216 verdes)
 cargo test -p ruscadb-wasm --features engine   4/4 AC-0215 verdes
@@ -572,8 +575,8 @@ cargo test -p ruscadb --test vector_knn_modes         5/5
 cargo test -p ruscadb --test prepared                 1/1
 cargo test -p ruscadb --test otel_real                4/4
 cargo test -p ruscadb --test spatial                  2/2
-cargo xtask check-specs                              256 specs (256 implemented, 256 real)
-cargo xtask trace                                    870 AC trazados
+cargo xtask check-specs                              257 specs (257 implemented, 257 real)
+cargo xtask trace                                    875 AC trazados
 cargo xtask contract                                 OK
 cargo xtask audit                                    0 ACs sin test, 0 todo!/unimplemented!
 cargo xtask check-changelog                          OK
@@ -590,3 +593,37 @@ cierre (el clippy workspace con `--all-features` sí quedó verde y la lib de
 en CI. Detalle de la decisión en
 `docs/research/frontier-2026-12-23-feature-matrix-fallbacks.md` y
 `docs/adr/ADR-0261-feature-matrix-fallbacks.md`.
+
+## Cierre SPEC-0262 — xtask guardián: complejidad, higiene y features (2026-12-23)
+
+Verificación ejecutada en el worktree `feat/heavy-gaps` (Windows/MSVC):
+
+```text
+cargo fmt --all -- --check                            OK
+cargo clippy --workspace --all-targets --all-features -- -D warnings  OK
+cargo check -p ruscadb --no-default-features          OK
+cargo test -p xtask                                  64 unit + 36 integration, 0 fallos
+cargo test -p ruscadb-ffi                            1 passed, 0 failed
+cargo xtask check-complexity                         157 funciones sobre umbral en presupuesto
+cargo xtask check-hygiene                            0 marcadores en 222 ficheros de produccion
+cargo xtask check-features                           77 features; FEATURES/default/implicaciones OK
+cargo xtask check-size                               21 ficheros dentro de presupuesto
+cargo xtask check-architecture                       25 crates, 0 ciclos, 0 aristas prohibidas
+cargo xtask check-unsafe                             0 usos sobre presupuesto
+cargo xtask check-specs                              257 specs (257 implemented, 257 real)
+cargo xtask trace                                    875 AC trazados
+cargo xtask contract                                 OK
+cargo xtask audit                                    0 ACs sin test, 0 todo!/unimplemented!
+cargo xtask check-changelog                          OK
+python scripts/check_docs.py                         55 ficheros, 76 enlaces, 0 incidencias
+python scripts/check_ci_config.py                    OK
+python scripts/check_release_checklist.py --dry-run  OK
+```
+
+Latencia medida del binario `xtask` ya compilado (Windows/MSVC, proceso
+completo incluyendo arranque): `check-complexity` ~1.22 s, `check-hygiene`
+~0.77 s, `check-features` ~0.02 s. No se re-ejecutó la suite completa del
+workspace en este cierre; `cargo clippy --workspace --all-targets
+--all-features -D warnings` sí quedó verde. Detalle y alternativas descartadas
+en `docs/research/frontier-2026-12-23-xtask-quality-ratchets.md` y
+`specs/xtask_quality_ratchets.md`.

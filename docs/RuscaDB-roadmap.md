@@ -7,7 +7,7 @@
 > Este documento es la **fuente de verdad de diseño** (spec-first): el código se
 > deriva de aquí. Identificadores en inglés; documentación en español.
 >
-> **Estado vigente (2026-12-23).** 256 specs implementadas y 870 ACs trazados;
+> **Estado vigente (2026-12-23).** 257 specs implementadas y 875 ACs trazados;
 > cobertura local core 84.9 % / txn 97.0 % / wal 94.0 %. Este documento conserva
 > el diseño y el historial de olas; **no duplica el estado**. Fuentes canónicas:
 > [specs-index](specs-index.md) · [madurez](RuscaDB-maturity.md) ·
@@ -449,7 +449,7 @@ apunta a la nueva versión. Todo lo demás es recuperable por replay del WAL.
 | FF-03 | Puertos antes que adapters | contrato en `testkit` | 100 % ports implementados | 🔴 |
 | FF-04 | `unsafe` acotado y justificado | `#![forbid(unsafe_code)]` en core; clippy | 0 unsafe en core; 100 % con `// SAFETY:` | 🔴 |
 | FF-05 | Tamaño de módulo | `tokei` | ≤ 500 LOC (warn) / 800 (block) | 🟡 |
-| FF-06 | Tamaño/complejidad de función | clippy | ≤ 60 LOC, complejidad < 10 | 🟡 |
+| FF-06 | Tamaño/complejidad de función | `cargo xtask check-complexity` (ratchet) | ≤ 60 LOC, complejidad ≤ 10; baseline solo baja | 🔴 |
 | FF-07 | Tipos/docs en API pública | clippy `missing_docs` | 0 items sin doc/tipo | 🟡 |
 | FF-08 | Mutation score | `cargo-mutants` | ≥ 70 % (merge) / ≥ 85 % (nightly) | 🔴 |
 | FF-09 | Zero-copy en frontera | test de contrato | 0 copias en ruta caliente | 🟡 |
@@ -1246,13 +1246,27 @@ con tests de aceptacion que verifican comportamiento (no solo la firma):
 - **Evidencia**: `crates/ruscadb/tests/feature_matrix.rs` (3 ACs) y
   `docs/research/frontier-2026-12-23-feature-matrix-fallbacks.md`.
 
+## Ola 23 - xtask como guardian: complejidad, higiene y features (2026-12-23, SPEC-0262)
+
+- **Complejidad (FF-06)**: `cargo xtask check-complexity [--update]` mide
+  lineas y complejidad ciclomatica simple por funcion de produccion; umbrales
+  `[complexity]` en `architecture.toml` (60/10) y baseline
+  `complexity-baseline.txt` que solo baja (157 funciones congeladas).
+- **Higiene**: `cargo xtask check-hygiene` prohibe `unwrap`/`expect`/`panic!`/
+  `todo!`/`unimplemented!`/`dbg!` fuera de `#[cfg(test)]`; `missing_docs`,
+  `unwrap_used` y `expect_used` pasan a `deny` en `[workspace.lints]`.
+- **Features**: `cargo xtask check-features` valida `FEATURES` (77) contra
+  `[features]`, `default` e implicaciones sin compilar.
+- **Evidencia**: `crates/xtask/tests/guardians.rs`, 5 ACs y research
+  `docs/research/frontier-2026-12-23-xtask-quality-ratchets.md`.
+
 ## Estado actual (2026-12-23)
 
-- 25 crates, 256 specs (256 `implemented` + 0 `proposed`), 870 ACs trazados.
+- 25 crates, 257 specs (257 `implemented` + 0 `proposed`), 875 ACs trazados.
 - **Fuente de verdad de madurez**: `docs/RuscaDB-gap-register.md` (tabla por
   spec, stubs declarados y gaps residuales). Este documento no duplica ese
   estado para evitar drift.
-- Madurez declarada: **256 specs (256 `implemented` + 0 `proposed`), 256 `real` + 0 `stub` + 0 `placeholder`** (ML-KEM implementado; feature off por defecto, ver
+- Madurez declarada: **257 specs (257 `implemented` + 0 `proposed`), 257 `real` + 0 `stub` + 0 `placeholder`** (ML-KEM implementado; feature off por defecto, ver
   `docs/adr/ADR-0180-post-quantum.md`).
 - Contratos de dependencia declarados en `architecture.toml` (obligatorio).
 

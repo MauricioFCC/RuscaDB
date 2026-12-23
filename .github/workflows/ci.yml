@@ -137,6 +137,12 @@ jobs:
         run: cargo xtask check-size
       - name: unsafe policy
         run: cargo xtask check-unsafe
+      - name: complexity ratchet
+        run: cargo xtask check-complexity
+      - name: production hygiene
+        run: cargo xtask check-hygiene
+      - name: feature manifest consistency
+        run: cargo xtask check-features
       # D1 (retrospectiva 5): la consistencia de esta propia config de CI
       # se declara gate T1 en AGENTS.md/verification.md; debe correr en CI,
       # no solo local. Valida ci.yml/nightly.yml/mutants.toml/deny.toml.

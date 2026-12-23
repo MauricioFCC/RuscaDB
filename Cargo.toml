@@ -109,7 +109,7 @@ metrics-util = { version = "0.20.4", default-features = false, features = ["debu
 unsafe_op_in_unsafe_fn = "deny"
 # `unsafe_code` NO se fija aqui: cada crate lo prohibe con #![forbid(unsafe_code)]
 # salvo `ruscadb-ffi` (C-ABI), cuyo presupuesto controla unsafe-allowlist.toml.
-missing_docs = "warn"
+missing_docs = "deny"
 # Prioridad -1: la tabla no respeta el orden; evita el conflicto con missing_docs.
 rust_2018_idioms = { level = "deny", priority = -1 }
 
@@ -118,9 +118,11 @@ rust_2018_idioms = { level = "deny", priority = -1 }
 undocumented_unsafe_blocks = "deny"
 missing_safety_doc = "deny"
 multiple_unsafe_ops_per_block = "deny"
-# Calidad.
-unwrap_used = "warn"
-expect_used = "warn"
+# Calidad. Un nuevo `unwrap`/`expect` en produccion falla clippy sin depender
+# de `-D warnings`; los tests quedan cubiertos por `clippy.toml`
+# (`allow-unwrap-in-tests`/`allow-expect-in-tests`) y el gate `check-hygiene`.
+unwrap_used = "deny"
+expect_used = "deny"
 todo = "warn"
 dbg_macro = "warn"
 

@@ -261,3 +261,4 @@
 | SPEC-0259 | `store_sync` | implemented | real | `misellium_store_sync.md` |
 | SPEC-0260 | `ts_materialized` | implemented | real | `misellium_ts_materialized.md` |
 | SPEC-0261 | `feature_matrix_compilation` | implemented | real | `feature_matrix_compilation.md` |
+| SPEC-0262 | `xtask_quality_ratchets` | implemented | real | `xtask_quality_ratchets.md` |
